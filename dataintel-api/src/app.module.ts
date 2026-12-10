@@ -1,4 +1,4 @@
-import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Tenant } from './models/entities/tenant.entity';
@@ -41,6 +41,6 @@ import { TenantMiddleware } from './common/tenant/tenant';
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {
     // Every route acts for a tenant; see common/tenant for where auth will plug in.
-    consumer.apply(TenantMiddleware).forRoutes('*');
+    consumer.apply(TenantMiddleware).forRoutes({ path: '{*path}', method: RequestMethod.ALL });
   }
 }
