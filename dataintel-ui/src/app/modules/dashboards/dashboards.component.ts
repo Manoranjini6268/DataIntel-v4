@@ -94,7 +94,7 @@ export class DashboardsComponent implements OnInit, OnDestroy {
   private readonly preview = signal<Cell[] | null>(null);
   readonly gesture = signal<Gesture | null>(null);
 
-  /** Every chart's place as stored, settled so nothing overlaps. */
+  /** Every chart's place as stored; only an overlap (from older data) is pushed apart. */
   private readonly stored = computed(() =>
     settle((this.board()?.charts ?? []).map((c) => ({ id: c.id, x: c.x, y: c.y, w: c.width, h: c.height }))),
   );

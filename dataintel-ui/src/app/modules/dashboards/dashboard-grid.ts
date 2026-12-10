@@ -40,11 +40,11 @@ function overlaps(a: Cell, b: Cell): boolean {
 const readingOrder = (a: Cell, b: Cell) => a.y - b.y || a.x - b.x || a.id - b.id;
 
 /**
- * Settles a layout so no two charts overlap and nothing floats above an empty gap.
- * The `anchor` chart (the one being dragged or resized) is placed first, exactly where
- * the user put it, rising only into space that is empty above it; every other chart
- * then takes the highest free spot at or above its own row in its own columns, moving
- * down only as far as it must to clear the charts already placed.
+ * Settles a layout so no two charts overlap, without moving anything that does not
+ * have to move: charts stay exactly where they were put, empty space included. The
+ * `anchor` chart (the one being dragged or resized) is placed first, exactly where the
+ * user put it; every other chart keeps its place unless something now covers it, in
+ * which case it moves straight down just far enough to clear it.
  */
 export function settle(cells: Cell[], anchorId?: number): Cell[] {
   const anchor = cells.find((c) => c.id === anchorId);
@@ -52,8 +52,9 @@ export function settle(cells: Cell[], anchorId?: number): Cell[] {
   const placed: Cell[] = [];
   for (const cell of anchor ? [anchor, ...rest] : rest) {
     const next = { ...cell };
-    while (next.y > 0 && !placed.some((p) => overlaps({ ...next, y: next.y - 1 }, p))) next.y--;
-    while (placed.some((p) => overlaps(next, p))) next.y++;
+    for (let blocker = placed.find((p) => overlaps(next, p)); blocker; blocker = placed.find((p) => overlaps(next, p))) {
+      next.y = blocker.y + blocker.h;
+    }
     placed.push(next);
   }
   return placed;

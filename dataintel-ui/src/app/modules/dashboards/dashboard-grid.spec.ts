@@ -17,8 +17,18 @@ describe('dashboard grid', () => {
     expect(moved.find((c) => c.id === 1)).toEqual(cell(1, 0, 5, 6, 5));
   });
 
-  it('lifts charts into space that opens above them', () => {
-    expect(settle([cell(1, 0, 4, 6, 5), cell(2, 6, 9, 6, 3)])).toEqual([cell(1, 0, 0, 6, 5), cell(2, 6, 0, 6, 3)]);
+  it('leaves charts where they are, gaps included', () => {
+    expect(settle([cell(1, 0, 4, 6, 5), cell(2, 6, 9, 6, 3)])).toEqual([cell(1, 0, 4, 6, 5), cell(2, 6, 9, 6, 3)]);
+  });
+
+  it('keeps a chart dropped below everything exactly there', () => {
+    const layout = [cell(1, 0, 0, 6, 5), cell(2, 6, 0, 6, 5)];
+    expect(place(layout, cell(2, 3, 12, 6, 5)).find((c) => c.id === 2)).toEqual(cell(2, 3, 12, 6, 5));
+  });
+
+  it('does not lift charts into the space a moved chart leaves', () => {
+    const layout = [cell(1, 0, 0, 12, 4), cell(2, 0, 4, 6, 5)];
+    expect(place(layout, cell(1, 0, 20, 12, 4)).find((c) => c.id === 2)).toEqual(cell(2, 0, 4, 6, 5));
   });
 
   it('keeps a growing chart from covering its neighbour', () => {
