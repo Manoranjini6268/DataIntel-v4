@@ -106,6 +106,13 @@ export class DashboardService {
       throw new BadRequestException({ code: 'ERR_CHART_NO_QUERY', message: 'This chart has no query behind it, so it cannot be kept up to date.' });
     }
 
+    // The datasource the answer came from; older answers did not record it, and their
+    // conversation could not change datasource, so its own is the one.
+    const datasourceId = message.content.datasourceId ?? conversation.datasourceId;
+    if (!datasourceId) {
+      throw new BadRequestException({ code: 'ERR_CHART_NO_DATASOURCE', message: 'This answer has no datasource behind it, so it cannot be pinned.' });
+    }
+
     const existing = await this.charts.findOne({
       where: { dashboardId: dashboard.id, sourceMessageId: messageId, sourceChartIndex: chartIndex },
       relations: { datasource: true },
@@ -122,7 +129,7 @@ export class DashboardService {
     const saved = await this.charts.save(
       this.charts.create({
         dashboardId: dashboard.id,
-        datasourceId: conversation.datasourceId,
+        datasourceId,
         title: title || chart.title || this.questionBefore(message) || 'Chart',
         chartType: chart.chartType,
         query,

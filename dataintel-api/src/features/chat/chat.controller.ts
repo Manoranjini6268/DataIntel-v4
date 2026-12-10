@@ -17,7 +17,7 @@ export class ChatController {
   @Post()
   @ApiProduces('text/event-stream')
   @ApiOperation({
-    summary: 'Ask the Datasource Agent',
+    summary: 'Ask a question: General Chat, or the Datasource Agent when a datasource is chosen',
     description:
       'Streams the turn as server-sent events: `conversation`, a `step` per tool call as it starts and ends, ' +
       '`delta` fragments of the answer, and `done` with the stored answer and its charts, tables and KPIs. ' +

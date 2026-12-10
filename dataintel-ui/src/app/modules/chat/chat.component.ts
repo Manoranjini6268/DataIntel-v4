@@ -1,7 +1,8 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+import { Subscription, filter, startWith } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
@@ -18,6 +19,7 @@ import { EmphasisPipe } from '@core/emphasis.pipe';
 import { formatValue, isNumericColumn } from '@core/format';
 import { ChartPin, ChatChart, ChatMessage, ChatTable, ChatToolCall, ConversationSummary, Datasource } from '@core/models';
 import { messageOf } from '../datasources/datasources.component';
+import { MarkdownBlock, markdownBlocks } from '@core/markdown-blocks';
 import { ChatChartComponent } from './chat-chart/chat-chart.component';
 
 const STEP_LABELS: Record<string, string> = {
@@ -31,7 +33,11 @@ const STEP_RUNNING: Record<string, string> = {
   datasource_run_query: 'Running a query…',
 };
 
+/** The selector's value for General Chat (PrimeNG's select treats null as "nothing chosen"). */
+export const GENERAL_CHAT = 0;
+
 const STARTERS: Record<string, string[]> = {
+  GENERAL: ['Explain the difference between a JOIN and a subquery', 'How do I spot seasonality in monthly sales?', 'Write an Elasticsearch query for orders in the last 7 days'],
   MYSQL: ['What tables are in this database?', 'How many rows does each table have?', 'Show the trend over time of the main activity'],
   ELASTICSEARCH: ['What indices and fields are there?', 'How many documents per day this month?', 'Top values of the main category field'],
 };
@@ -47,7 +53,7 @@ interface AnswerBlock {
 
 @Component({
   selector: 'app-chat',
-  imports: [AutofocusDirective, FormsModule, ButtonModule, SelectModule, MenuModule, DialogModule, InputTextModule, LucideAngularModule, EmphasisPipe, ChatChartComponent],
+  imports: [AutofocusDirective, NgTemplateOutlet, FormsModule, ButtonModule, SelectModule, MenuModule, DialogModule, InputTextModule, LucideAngularModule, EmphasisPipe, ChatChartComponent],
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss',
 })
@@ -75,6 +81,7 @@ export class ChatComponent implements OnInit, OnDestroy {
   readonly datasources = signal<Datasource[]>([]);
   readonly connected = computed(() => this.datasources().filter((d) => d.status === 'CONNECTED'));
   readonly conversationId = signal<number | null>(null);
+  /** The datasource the next question goes to; null is General Chat, the default. */
   readonly selectedDatasourceId = signal<number | null>(null);
   readonly messages = signal<ChatMessage[]>([]);
   readonly loadingMessages = signal(false);
@@ -88,7 +95,18 @@ export class ChatComponent implements OnInit, OnDestroy {
   readonly openSql = signal<Record<string, boolean>>({});
 
   readonly activeDatasource = computed(() => this.datasources().find((d) => d.id === this.selectedDatasourceId()) ?? null);
-  readonly starters = computed(() => STARTERS[this.activeDatasource()?.type ?? 'MYSQL']);
+  readonly starters = computed(() => STARTERS[this.activeDatasource()?.type ?? 'GENERAL']);
+  /** The mode selector: General Chat first, then every connected datasource. */
+  readonly modeOptions = computed(() => [
+    { id: GENERAL_CHAT, name: 'General Chat', type: null as string | null },
+    ...this.connected().map((d) => ({ id: d.id, name: d.name, type: d.type as string | null })),
+    // A conversation's datasource that is no longer connected stays visible so the
+    // selector never shows a blank; questions to it fail with the engine's reason.
+    ...this.datasources()
+      .filter((d) => d.status !== 'CONNECTED' && d.id === this.selectedDatasourceId())
+      .map((d) => ({ id: d.id, name: `${d.name} (not connected)`, type: d.type as string | null })),
+  ]);
+  readonly modeValue = computed(() => this.selectedDatasourceId() ?? GENERAL_CHAT);
 
   private turn?: Subscription;
   private routeSub?: Subscription;
@@ -100,17 +118,19 @@ export class ChatComponent implements OnInit, OnDestroy {
     this.datasourceApi.list().subscribe({
       next: (list) => {
         this.datasources.set(list);
-        if (!this.selectedDatasourceId()) {
+        // General Chat is the default; a link from the Datasources page can pre-select one.
+        if (!this.selectedDatasourceId() && !this.conversationId()) {
           const wanted = Number(this.route.snapshot.queryParamMap.get('datasourceId'));
-          const pick = list.find((d) => d.id === wanted) ?? list.find((d) => d.status === 'CONNECTED');
+          const pick = list.find((d) => d.id === wanted && d.status === 'CONNECTED');
           if (pick) this.selectedDatasourceId.set(pick.id);
         }
       },
       error: (err) => this.toast.add({ severity: 'error', summary: 'Could not load datasources', detail: messageOf(err) }),
     });
     this.loadConversations();
-    this.routeSub = this.route.paramMap.subscribe((params) => {
-      const id = Number(params.get('id'));
+    // The conversation id lives on the child route; read it on every navigation.
+    this.routeSub = this.router.events.pipe(filter((e) => e instanceof NavigationEnd), startWith(null)).subscribe(() => {
+      const id = Number(this.route.snapshot.firstChild?.paramMap.get('id'));
       if (id && id !== this.conversationId()) this.open(id);
       if (!id && this.conversationId() && !this.sending()) this.reset();
     });
@@ -237,20 +257,17 @@ export class ChatComponent implements OnInit, OnDestroy {
     if (!question || this.sending()) return;
     const conversationId = this.conversationId();
     const datasourceId = this.selectedDatasourceId();
-    if (!conversationId && !datasourceId) {
-      this.toast.add({ severity: 'warn', summary: 'Choose a datasource first' });
-      return;
-    }
     this.draft = '';
     this.sending.set(true);
     const answer: ChatMessage = { role: 'ASSISTANT', content: { message: '' }, toolCalls: [], streaming: true };
-    this.messages.update((list) => [...list, { role: 'USER', content: { message: question }, toolCalls: [] }, answer]);
+    this.messages.update((list) => [...list, { role: 'USER', content: { message: question, datasourceId }, toolCalls: [] }, answer]);
     this.scrollToEnd();
 
     const patch = (change: (m: ChatMessage) => ChatMessage) =>
       this.messages.update((list) => list.map((m, i) => (i === list.length - 1 ? change(m) : m)));
 
-    this.turn = this.chat.stream(question, conversationId ? { conversationId } : { datasourceId: datasourceId! }).subscribe({
+    // Every turn says which mode it is in, so switching mid-conversation just works.
+    this.turn = this.chat.stream(question, { ...(conversationId ? { conversationId } : {}), datasourceId }).subscribe({
       next: (event) => {
         switch (event.type) {
           case 'conversation':
@@ -371,6 +388,32 @@ export class ChatComponent implements OnInit, OnDestroy {
     if (step.status === 'FAILURE') return `${base} — failed, retrying`;
     if (step.toolName === 'datasource_run_query' && step.rowCount != null) return `${base} — ${step.rowCount} row${step.rowCount === 1 ? '' : 's'}`;
     return base;
+  }
+
+  setMode(value: number | null): void {
+    this.selectedDatasourceId.set(value ? value : null);
+  }
+
+  textBlocks(text: string): MarkdownBlock[] {
+    return markdownBlocks(text);
+  }
+
+  /**
+   * The mode a question was asked in, when it differs from the question before it, for a
+   * divider in the thread. Messages from before modes existed carry no datasource.
+   */
+  modeChange(index: number): string | null {
+    const list = this.messages();
+    const message = list[index];
+    if (message.role !== 'USER' || message.content.datasourceId === undefined) return null;
+    const previous = list.slice(0, index).reverse().find((m) => m.role === 'USER');
+    const prior = previous?.content.datasourceId;
+    if (!previous || prior === undefined || prior === message.content.datasourceId) return null;
+    return this.modeName(message.content.datasourceId);
+  }
+
+  modeName(datasourceId: number | null | undefined): string {
+    return datasourceId ? this.datasourceName(datasourceId) || 'a datasource' : 'General Chat';
   }
 
   paragraphs(text: string): string[] {

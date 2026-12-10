@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ChatConversation } from '../../models/entities/chat-conversation.entity';
@@ -7,6 +7,7 @@ import { DatasourceService } from '../datasource/datasource.service';
 import { EngineClient } from '../engine/engine.client';
 import { EngineError } from '../engine/engine.types';
 import { DatasourceAgentService, HistoryMessage } from './agent/datasource-agent.service';
+import { GeneralChatService } from './agent/general-chat.service';
 import { ChatMessageContent } from './agent/chat-agent-context';
 import { CHAT_STREAM_EVENT, ChatStreamEmitter } from './dtos/chat-stream.dto';
 
@@ -24,6 +25,7 @@ export class ChatService {
     private readonly datasources: DatasourceService,
     private readonly engine: EngineClient,
     private readonly agent: DatasourceAgentService,
+    private readonly general: GeneralChatService,
   ) {}
 
   /**
@@ -35,19 +37,37 @@ export class ChatService {
     tenantId: number,
     question: string,
     emit: ChatStreamEmitter,
-    options: { conversationId?: number; datasourceId?: number; signal?: AbortSignal },
+    options: { conversationId?: number; datasourceId?: number | null; signal?: AbortSignal },
   ): Promise<void> {
     this.agent.assertAvailable();
     const conversation = await this.conversationFor(tenantId, options.conversationId, options.datasourceId, question);
-    const datasource = await this.datasources.get(tenantId, conversation.datasourceId);
+    const datasourceId = conversation.datasourceId;
+    const datasource = datasourceId ? await this.datasources.get(tenantId, datasourceId) : null;
 
     const history = await this.history(conversation.id);
     await this.messages.save(
-      this.messages.create({ conversationId: conversation.id, role: ChatMessageRole.USER, content: { message: question } }),
+      this.messages.create({ conversationId: conversation.id, role: ChatMessageRole.USER, content: { message: question, datasourceId } }),
     );
-    emit({ type: CHAT_STREAM_EVENT.CONVERSATION, conversationId: conversation.id, title: conversation.title, datasourceId: datasource.id });
+    emit({ type: CHAT_STREAM_EVENT.CONVERSATION, conversationId: conversation.id, title: conversation.title, datasourceId });
 
     try {
+      if (!datasource) {
+        // General Chat: a plain answer, and nothing is ever queried.
+        const message = await this.general.answer({
+          history,
+          question,
+          onDelta: (text) => emit({ type: CHAT_STREAM_EVENT.DELTA, text }),
+          abortSignal: options.signal,
+        });
+        const content: ChatMessageContent = { message, datasourceId: null };
+        const saved = await this.messages.save(
+          this.messages.create({ conversationId: conversation.id, role: ChatMessageRole.ASSISTANT, content, toolCalls: [] }),
+        );
+        await this.conversations.update({ id: conversation.id }, { updatedAt: new Date() });
+        emit({ type: CHAT_STREAM_EVENT.DONE, conversationId: conversation.id, messageId: saved.id, response: content, toolCalls: [] });
+        return;
+      }
+
       const schema = await this.engine.schemaContext({ tenantId, sourceId: datasource.id }, question);
       if (schema.degraded && schema.warnings.length) this.logger.warn(`Schema retrieval degraded: ${schema.warnings.join('; ')}`);
 
@@ -63,11 +83,12 @@ export class ChatService {
         abortSignal: options.signal,
       });
 
+      const answer: ChatMessageContent = { ...content, datasourceId: datasource.id };
       const saved = await this.messages.save(
-        this.messages.create({ conversationId: conversation.id, role: ChatMessageRole.ASSISTANT, content, toolCalls }),
+        this.messages.create({ conversationId: conversation.id, role: ChatMessageRole.ASSISTANT, content: answer, toolCalls }),
       );
       await this.conversations.update({ id: conversation.id }, { updatedAt: new Date() });
-      emit({ type: CHAT_STREAM_EVENT.DONE, conversationId: conversation.id, messageId: saved.id, response: content, toolCalls });
+      emit({ type: CHAT_STREAM_EVENT.DONE, conversationId: conversation.id, messageId: saved.id, response: answer, toolCalls });
     } catch (err) {
       const aborted = options.signal?.aborted;
       const { code, message } = streamError(err, aborted);
@@ -78,7 +99,7 @@ export class ChatService {
           this.messages.create({
             conversationId: conversation.id,
             role: ChatMessageRole.ASSISTANT,
-            content: { message, error: true } as ChatMessageContent,
+            content: { message, error: true, datasourceId } as ChatMessageContent,
           }),
         )
         .catch(() => undefined);
@@ -89,16 +110,21 @@ export class ChatService {
   private async conversationFor(
     tenantId: number,
     conversationId: number | undefined,
-    datasourceId: number | undefined,
+    datasourceId: number | null | undefined,
     question: string,
   ): Promise<ChatConversation> {
-    if (conversationId) return this.getConversation(tenantId, conversationId);
-    if (!datasourceId) {
-      throw new BadRequestException({ code: 'ERR_DATASOURCE_REQUIRED', message: 'Choose a datasource to start a conversation.' });
+    // A datasource that is named must be the tenant's; null switches to General Chat.
+    if (datasourceId) await this.datasources.get(tenantId, datasourceId);
+    if (conversationId) {
+      const conversation = await this.getConversation(tenantId, conversationId);
+      if (datasourceId !== undefined && datasourceId !== conversation.datasourceId) {
+        await this.conversations.update({ id: conversation.id }, { datasourceId });
+        conversation.datasourceId = datasourceId;
+      }
+      return conversation;
     }
-    await this.datasources.get(tenantId, datasourceId);
     return this.conversations.save(
-      this.conversations.create({ tenantId, datasourceId, title: titleFrom(question) }),
+      this.conversations.create({ tenantId, datasourceId: datasourceId ?? null, title: titleFrom(question) }),
     );
   }
 

@@ -109,6 +109,8 @@ export interface ChatMessageContent {
   followUps?: string[];
   queries?: ChatQuery[];
   error?: boolean;
+  /** The datasource the turn was asked with; null for General Chat. Older messages lack it. */
+  datasourceId?: number | null;
 }
 
 export interface ChatMessage {
@@ -124,19 +126,19 @@ export interface ChatMessage {
 export interface ConversationSummary {
   id: number;
   title: string;
-  datasourceId: number;
+  datasourceId: number | null;
   datasourceName?: string;
   datasourceType?: DatasourceType;
   updatedAt: string;
 }
 
 export interface ConversationMessages {
-  conversation: { id: number; title: string; datasourceId: number };
+  conversation: { id: number; title: string; datasourceId: number | null };
   messages: ChatMessage[];
 }
 
 export type ChatStreamEvent =
-  | { type: 'conversation'; conversationId: number; title: string; datasourceId: number }
+  | { type: 'conversation'; conversationId: number; title: string; datasourceId: number | null }
   | { type: 'step'; id: string; toolName: string; status: ToolCallStatus }
   | { type: 'delta'; text: string }
   | { type: 'reset' }

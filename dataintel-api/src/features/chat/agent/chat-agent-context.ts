@@ -73,6 +73,8 @@ export interface ChatMessageContent {
   error?: boolean;
   /** The queries behind the answer, in run order, for "show SQL" and for follow-ups. */
   queries?: { resultId: string; query: string; rowCount: number }[];
+  /** The datasource the turn was asked with; null for General Chat. */
+  datasourceId?: number | null;
 }
 
 /** A chart the agent asks for: an encoding of one of this turn's query results. */

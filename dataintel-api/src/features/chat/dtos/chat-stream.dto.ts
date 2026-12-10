@@ -16,7 +16,7 @@ export const CHAT_STREAM_EVENT = {
 } as const;
 
 export type ChatStreamEvent =
-  | { type: typeof CHAT_STREAM_EVENT.CONVERSATION; conversationId: number; title: string; datasourceId: number }
+  | { type: typeof CHAT_STREAM_EVENT.CONVERSATION; conversationId: number; title: string; datasourceId: number | null }
   | { type: typeof CHAT_STREAM_EVENT.STEP; id: string; toolName: string; status: ToolCallEventStatus }
   | { type: typeof CHAT_STREAM_EVENT.DELTA; text: string }
   | { type: typeof CHAT_STREAM_EVENT.RESET }

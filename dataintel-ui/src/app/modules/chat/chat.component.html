@@ -10,7 +10,7 @@
           } @else {
             <div class="thread-text">
               <span class="thread-title">{{ c.title }}</span>
-              <span class="thread-meta">{{ c.datasourceName }}</span>
+              <span class="thread-meta">{{ c.datasourceName ?? 'General Chat' }}</span>
             </div>
             <div class="thread-actions">
               <button type="button" title="Rename" (click)="startRename(c, $event)"><lucide-icon name="pencil" [size]="13" /></button>
@@ -26,15 +26,25 @@
 
   <section class="main">
     <header class="bar">
-      @if (conversationId()) {
-        <span class="ds-label"><lucide-icon name="database" [size]="15" /> {{ datasourceName(selectedDatasourceId() ?? 0) }}</span>
-      } @else {
-        <p-select [options]="connected()" optionLabel="name" optionValue="id" placeholder="Choose a datasource"
-          [ngModel]="selectedDatasourceId()" (ngModelChange)="selectedDatasourceId.set($event)" styleClass="ds-select">
-          <ng-template #item let-ds>
-            <span>{{ ds.name }} <span class="muted">· {{ ds.type === 'MYSQL' ? 'MySQL' : 'Elasticsearch' }}</span></span>
-          </ng-template>
-        </p-select>
+      <!-- Optional: General Chat unless a datasource is chosen; can change at any point in a conversation. -->
+      <p-select [options]="modeOptions()" optionLabel="name" optionValue="id" [ngModel]="modeValue()" (ngModelChange)="setMode($event)"
+        styleClass="ds-select" ariaLabel="Answer from" [disabled]="sending()">
+        <ng-template #selectedItem let-o>
+          <span class="mode-value">
+            <lucide-icon [name]="o.type ? 'database' : 'sparkles'" [size]="14" /> {{ o.name }}
+            @if (o.type) { <span class="muted">· {{ o.type === 'MYSQL' ? 'MySQL' : 'Elasticsearch' }}</span> }
+          </span>
+        </ng-template>
+        <ng-template #item let-o>
+          <span class="mode-value">
+            <lucide-icon [name]="o.type ? 'database' : 'sparkles'" [size]="14" /> {{ o.name }}
+            @if (o.type) { <span class="muted">· {{ o.type === 'MYSQL' ? 'MySQL' : 'Elasticsearch' }}</span> }
+            @else { <span class="muted">· no datasource</span> }
+          </span>
+        </ng-template>
+      </p-select>
+      @if (!connected().length && datasources().length === 0) {
+        <a class="muted connect-link" (click)="router.navigate(['/datasources'])">Connect a datasource to ask about your data</a>
       }
     </header>
 
@@ -44,24 +54,27 @@
       } @else if (!messages().length) {
         <div class="welcome">
           <lucide-icon name="sparkles" [size]="30" />
-          <h2>Ask your data a question</h2>
-          @if (!datasources().length) {
-            <p class="muted">Connect a datasource first.</p>
-            <p-button label="Add a datasource" (onClick)="router.navigate(['/datasources'])" />
-          } @else if (!connected().length) {
-            <p class="muted">None of your datasources is connected. Test them on the Datasources page.</p>
-          } @else {
+          @if (activeDatasource(); as ds) {
+            <h2>Ask {{ ds.name }} a question</h2>
             <p class="muted">The Datasource Agent reads the schema, writes and runs the query, and answers with charts and tables.</p>
-            <div class="chips">
-              @for (s of starters(); track s) {
-                <button type="button" class="chip" (click)="send(s)">{{ s }}</button>
-              }
-            </div>
+          } @else {
+            <h2>How can I help?</h2>
+            <p class="muted">
+              General Chat answers anything. To ask about your data, pick a MySQL or Elasticsearch datasource above.
+            </p>
           }
+          <div class="chips">
+            @for (s of starters(); track s) {
+              <button type="button" class="chip" (click)="send(s)">{{ s }}</button>
+            }
+          </div>
         </div>
       } @else {
         <div class="messages">
           @for (m of messages(); track $index; let i = $index) {
+            @if (modeChange(i); as mode) {
+              <div class="mode-divider"><span>Switched to {{ mode }}</span></div>
+            }
             @if (m.role === 'USER') {
               <div class="user-msg">{{ m.content.message }}</div>
             } @else {
@@ -84,15 +97,20 @@
                 @if (m.content.message) {
                   <div class="text">
                     @if (m.content.error) { <lucide-icon name="circle-alert" [size]="15" /> }
-                    @for (p of paragraphs(m.content.message); track $index) {
-                      @if (isBullet(p.split('\n')[0])) {
-                        <ul>
-                          @for (line of p.split('\n'); track $index) {
-                            <li>@for (seg of stripBullet(line) | emphasis; track $index) { @if (seg.strong) { <strong>{{ seg.text }}</strong> } @else { {{ seg.text }} } }</li>
-                          }
-                        </ul>
-                      } @else {
-                        <p>@for (seg of p | emphasis; track $index) { @if (seg.strong) { <strong>{{ seg.text }}</strong> } @else { {{ seg.text }} } }</p>
+                    <ng-template #inline let-text>@for (seg of text | emphasis; track $index) { @if (seg.code) { <code>{{ seg.text }}</code> } @else if (seg.strong) { <strong>{{ seg.text }}</strong> } @else { {{ seg.text }} } }</ng-template>
+                    @for (b of textBlocks(m.content.message); track $index) {
+                      @switch (b.kind) {
+                        @case ('code') {
+                          <div class="code-block">
+                            <div class="code-head"><span>{{ b.lang || 'code' }}</span>
+                              <button type="button" title="Copy" (click)="copy(b.text)"><lucide-icon name="copy" [size]="12" /></button></div>
+                            <pre><code>{{ b.text }}</code></pre>
+                          </div>
+                        }
+                        @case ('heading') { <p class="md-heading" [class]="'h' + b.level"><ng-container *ngTemplateOutlet="inline; context: { $implicit: b.text }" /></p> }
+                        @case ('ul') { <ul>@for (item of b.items; track $index) { <li><ng-container *ngTemplateOutlet="inline; context: { $implicit: item }" /></li> }</ul> }
+                        @case ('ol') { <ol>@for (item of b.items; track $index) { <li><ng-container *ngTemplateOutlet="inline; context: { $implicit: item }" /></li> }</ol> }
+                        @default { <p><ng-container *ngTemplateOutlet="inline; context: { $implicit: b.text }" /></p> }
                       }
                     }
                   </div>
@@ -202,17 +220,19 @@
     <footer class="composer">
       <div class="box">
         <textarea [(ngModel)]="draft" (keydown)="onKeydown($event)" rows="1"
-          [placeholder]="activeDatasource() ? 'Ask about ' + activeDatasource()!.name + '…' : 'Choose a datasource to begin'"
-          [disabled]="!selectedDatasourceId()"></textarea>
+          [placeholder]="activeDatasource() ? 'Ask about ' + activeDatasource()!.name + '…' : 'Ask anything…'"></textarea>
         @if (sending()) {
           <button type="button" class="send stop" title="Stop" (click)="stop()"><lucide-icon name="square" [size]="14" /></button>
         } @else {
-          <button type="button" class="send" title="Send" [disabled]="!draft.trim() || !selectedDatasourceId()" (click)="send()">
+          <button type="button" class="send" title="Send" [disabled]="!draft.trim()" (click)="send()">
             <lucide-icon name="arrow-up" [size]="16" />
           </button>
         }
       </div>
-      <p class="hint muted">Answers come from queries run on your data. Check the SQL behind any figure.</p>
+      <p class="hint muted">
+        @if (activeDatasource()) { Answers come from queries run on {{ activeDatasource()!.name }}. Check the SQL behind any figure. }
+        @else { General Chat does not see your data. Pick a datasource above to query it. }
+      </p>
     </footer>
   </section>
 </div>

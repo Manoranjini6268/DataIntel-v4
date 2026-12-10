@@ -3,22 +3,27 @@ import { Transform } from 'class-transformer';
 import { IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
 export class ChatPromptDto {
-  @ApiProperty({ description: 'The question for the Datasource Agent', example: 'What was revenue by month this year?' })
+  @ApiProperty({ description: 'The question', example: 'What was revenue by month this year?' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(4000)
   message: string;
 
-  @ApiPropertyOptional({ description: 'Continue this conversation; its datasource is used' })
+  @ApiPropertyOptional({ description: 'Continue this conversation' })
   @IsOptional()
   @IsInt()
   conversationId?: number;
 
-  @ApiPropertyOptional({ description: 'The datasource a NEW conversation asks about' })
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'The datasource this turn asks about: the Datasource Agent answers from it. null means General Chat (no queries). ' +
+      "Left out, a continued conversation keeps the datasource it last used and a new one starts as General Chat.",
+  })
   @IsOptional()
   @IsInt()
   @Min(1)
-  datasourceId?: number;
+  datasourceId?: number | null;
 }
 
 export class RenameConversationDto {

@@ -35,11 +35,12 @@ export class ChatService {
   }
 
   /**
-   * One turn of the Datasource Agent, emitted as it happens: steps, answer text, and
+   * One chat turn, emitted as it happens: steps, answer text, and
    * the finished answer. Read as HTTP progress (CDMP's approach) so the request stays a
    * POST through HttpClient. Unsubscribing aborts the request, which stops the turn.
    */
-  stream(message: string, target: { conversationId?: number; datasourceId?: number }): Observable<ChatStreamEvent> {
+  /** `datasourceId` null is General Chat; a number has the Datasource Agent answer from it. */
+  stream(message: string, target: { conversationId?: number; datasourceId: number | null }): Observable<ChatStreamEvent> {
     return this.readEventStream(() =>
       this.http.post('/api/chat', { message, ...target }, { observe: 'events', responseType: 'text', reportProgress: true }),
     );
