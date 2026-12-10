@@ -6,6 +6,10 @@ import { Datasource } from './models/entities/datasource.entity';
 import { ChatConversation } from './models/entities/chat-conversation.entity';
 import { ChatMessage } from './models/entities/chat-message.entity';
 import { Init1765350000000 } from './database/migrations/1765350000000-Init';
+import { Dashboards1765360000000 } from './database/migrations/1765360000000-Dashboards';
+import { Dashboard } from './models/entities/dashboard.entity';
+import { DashboardChart } from './models/entities/dashboard-chart.entity';
+import { DashboardModule } from './features/dashboard/dashboard.module';
 import { DatasourceModule } from './features/datasource/datasource.module';
 import { ChatModule } from './features/chat/chat.module';
 import { HealthController } from './health.controller';
@@ -23,10 +27,10 @@ import { TenantMiddleware } from './common/tenant/tenant';
         username: process.env.DB_USER ?? 'root',
         password: process.env.DB_PASSWORD ?? '',
         database: process.env.DB_NAME ?? 'dataintel_v4',
-        entities: [Tenant, Datasource, ChatConversation, ChatMessage],
+        entities: [Tenant, Datasource, ChatConversation, ChatMessage, Dashboard, DashboardChart],
         // Schema changes go through migrations, never synchronize: a column renamed in an
         // entity would otherwise drop the data behind it.
-        migrations: [Init1765350000000],
+        migrations: [Init1765350000000, Dashboards1765360000000],
         migrationsRun: true,
         synchronize: false,
         timezone: 'Z',
@@ -35,6 +39,7 @@ import { TenantMiddleware } from './common/tenant/tenant';
     EngineModule,
     DatasourceModule,
     ChatModule,
+    DashboardModule,
   ],
   controllers: [HealthController],
 })

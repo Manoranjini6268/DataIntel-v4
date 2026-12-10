@@ -6,7 +6,7 @@
         <div class="thread" [class.active]="c.id === conversationId()" (click)="router.navigate(['/chat', c.id])">
           @if (renamingId() === c.id) {
             <input class="rename" [(ngModel)]="renameText" (click)="$event.stopPropagation()" (keydown.enter)="saveRename(c)"
-              (keydown.escape)="renamingId.set(null)" (blur)="saveRename(c)" autofocus />
+              (keydown.escape)="renamingId.set(null)" (blur)="saveRename(c)" appAutofocus />
           } @else {
             <div class="thread-text">
               <span class="thread-title">{{ c.title }}</span>
@@ -115,6 +115,18 @@
                   <div class="block">
                     <div class="block-head">
                       <span class="block-title">{{ b.chart?.title || b.table?.title || '' }}</span>
+                      <span class="spacer"></span>
+                      @if (b.chart && m.id != null && !m.streaming) {
+                        @if (pinOf(m, b); as pin) {
+                          <button type="button" class="pin pinned" [title]="'Pinned to ' + pin.dashboardName + ' — click to unpin'" (click)="unpin(pin)">
+                            <lucide-icon name="pin" [size]="13" /> {{ pin.dashboardName }}
+                          </button>
+                        } @else {
+                          <button type="button" class="pin" title="Pin this chart to a dashboard" (click)="openPinMenu($event, m, b)">
+                            <lucide-icon name="pin" [size]="13" /> Pin
+                          </button>
+                        }
+                      }
                       @if (b.chart && b.table) {
                         <div class="seg">
                           <button type="button" [class.on]="!showTable()[b.key]" (click)="toggleTable(b.key)" title="Chart"><lucide-icon name="chart-column" [size]="14" /></button>
@@ -175,6 +187,17 @@
         </div>
       }
     </div>
+
+    <p-menu #pinMenu [popup]="true" [model]="pinItems" appendTo="body" />
+    <p-dialog [(visible)]="newBoardOpen" [modal]="true" header="New dashboard" [style]="{ width: '380px' }">
+      <form class="new-board" (ngSubmit)="createBoardAndPin()">
+        <input pInputText [(ngModel)]="newBoardName" name="name" placeholder="Sales overview" maxlength="120" appAutofocus />
+        <div class="new-board-actions">
+          <p-button label="Cancel" [text]="true" severity="secondary" (onClick)="newBoardOpen = false" />
+          <p-button label="Create and pin" type="submit" [disabled]="!newBoardName.trim()" />
+        </div>
+      </form>
+    </p-dialog>
 
     <footer class="composer">
       <div class="box">

@@ -45,12 +45,21 @@ export interface ChatKpi {
   semanticType?: string;
 }
 
+/** What a chart was drawn from: enough to draw it again from fresh rows (a pinned chart). */
+export interface ChartSpec {
+  chartType: string;
+  x?: string;
+  y?: string | string[];
+  color?: string;
+}
+
 export interface ChatChart {
   title?: string;
   chartType: string;
   /** A Chart.js configuration, compiled by Flint from the query's own rows. */
   config: Record<string, unknown>;
   resultId?: string;
+  spec?: ChartSpec;
 }
 
 /** A stored message: the question as text, or the answer with what it showed. */

@@ -128,3 +128,28 @@ describe('measures of different size', () => {
     expect(JSON.stringify(config)).not.toContain('__flint');
   });
 });
+
+describe('chart spec (pinning)', () => {
+  it('records what a chart was drawn from, and draws it again from fresh rows', () => {
+    const compiler = new ChartCompilerService();
+    const first = compiler.compileChart({ resultId: 'r1', chartType: 'Bar Chart', x: 'country', y: 'revenue', title: 'Rev' }, byCountry)!;
+    expect(first.spec).toEqual({ chartType: 'Bar Chart', x: 'country', y: 'revenue' });
+
+    const later = stored('pin1', [['country', 'string'], ['revenue', 'number']], [
+      { country: 'DE', revenue: 900 },
+      { country: 'IN', revenue: 50 },
+    ]);
+    const again = compiler.compileChart({ resultId: later.id, title: 'Rev', ...first.spec! }, later)!;
+    expect(again.chartType).toBe(first.chartType);
+    expect((again.config['data'] as { labels: string[] }).labels).toEqual(['DE', 'IN']);
+  });
+
+  it('records the fields a derived chart chose', () => {
+    const compiler = new ChartCompilerService();
+    const trend = stored('r1', [['month', 'string'], ['orders', 'number']], [
+      { month: '2026-01', orders: 2 },
+      { month: '2026-02', orders: 3 },
+    ]);
+    expect(compiler.derivedChart(trend)?.spec).toEqual({ chartType: 'Line Chart', x: 'month', y: 'orders' });
+  });
+});

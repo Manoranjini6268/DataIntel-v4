@@ -76,3 +76,12 @@ textarea { flex: 1; border: 0; outline: 0; resize: none; font: inherit; max-heig
 .send:disabled { background: #c5d3e0; cursor: default; }
 .send.stop { background: #475569; }
 .hint { text-align: center; font-size: 11px; margin: 6px 0 0; }
+.spacer { flex: 1; }
+.block-head { gap: 8px; }
+.pin { border: 1px solid var(--di-border); background: transparent; border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 12px;
+  color: var(--di-muted); cursor: pointer; display: flex; align-items: center; gap: 4px; }
+.pin:hover { border-color: var(--di-blue); color: var(--di-blue); }
+.pin.pinned { background: #e3f0fb; border-color: #b9d7f2; color: var(--di-blue); }
+.new-board { display: flex; flex-direction: column; gap: 14px; }
+.new-board input { width: 100%; }
+.new-board-actions { display: flex; justify-content: flex-end; gap: 8px; }

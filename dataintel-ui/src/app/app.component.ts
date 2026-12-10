@@ -14,6 +14,7 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
           <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 13h4v8H3zm7-6h4v14h-4zm7-4h4v18h-4z" /></svg>
         </div>
         <a routerLink="/chat" routerLinkActive="active" title="Chat"><lucide-icon name="message-square" [size]="20" /><span>Chat</span></a>
+        <a routerLink="/dashboards" routerLinkActive="active" title="Dashboards"><lucide-icon name="layout-dashboard" [size]="20" /><span>Boards</span></a>
         <a routerLink="/datasources" routerLinkActive="active" title="Datasources"><lucide-icon name="database" [size]="20" /><span>Data</span></a>
       </nav>
       <main><router-outlet /></main>

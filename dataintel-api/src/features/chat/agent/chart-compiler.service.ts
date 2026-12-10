@@ -183,7 +183,8 @@ export class ChartCompilerService {
         chart_spec: { chartType: effectiveType, encodings },
       } as never) as Record<string, unknown>;
       relabel(config, result.columns);
-      return { title: request.title, chartType: effectiveType, config: stripPrivate(config), resultId: stored.id };
+      const spec = { chartType: request.chartType, x, ...(ys.length ? { y: ys.length === 1 ? ys[0] : ys } : {}), ...(color ? { color } : {}) };
+      return { title: request.title, chartType: effectiveType, config: stripPrivate(config), resultId: stored.id, spec };
     } catch (err) {
       this.logger.warn(`Flint could not draw ${effectiveType} for ${stored.id}: ${err}`);
       return undefined;

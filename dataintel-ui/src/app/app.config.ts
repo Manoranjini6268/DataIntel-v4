@@ -8,6 +8,11 @@ import { MessageService, ConfirmationService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import {
   ArrowUp,
+  ArrowLeft,
+  ArrowRight,
+  LayoutDashboard,
+  Pin,
+  PinOff,
   Check,
   ChevronDown,
   ChevronRight,
@@ -51,7 +56,7 @@ export const appConfig: ApplicationConfig = {
     providePrimeNG({ theme: { preset: BlueLara, options: { darkModeSelector: false } } }),
     importProvidersFrom(
       LucideAngularModule.pick({
-        ArrowUp, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheckBig, Code2, Copy, Database, Ellipsis,
+        ArrowUp, ArrowLeft, ArrowRight, LayoutDashboard, Pin, PinOff, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheckBig, Code2, Copy, Database, Ellipsis,
         LoaderCircle, MessageSquare, Pencil, Plus, RefreshCw, Sparkles, Square, Table2, ChartColumn, Trash2, X,
       }),
     ),

@@ -5,12 +5,18 @@ import { Subscription } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
+import { Menu, MenuModule } from 'primeng/menu';
+import { DialogModule } from 'primeng/dialog';
+import { InputTextModule } from 'primeng/inputtext';
+import { MenuItem } from 'primeng/api';
+import { DashboardService } from '@core/dashboard.service';
 import { LucideAngularModule } from 'lucide-angular';
+import { AutofocusDirective } from '@core/autofocus.directive';
 import { ChatService } from '@core/chat.service';
 import { DatasourceService } from '@core/datasource.service';
 import { EmphasisPipe } from '@core/emphasis.pipe';
 import { formatValue, isNumericColumn } from '@core/format';
-import { ChatChart, ChatMessage, ChatTable, ChatToolCall, ConversationSummary, Datasource } from '@core/models';
+import { ChartPin, ChatChart, ChatMessage, ChatTable, ChatToolCall, ConversationSummary, Datasource } from '@core/models';
 import { messageOf } from '../datasources/datasources.component';
 import { ChatChartComponent } from './chat-chart/chat-chart.component';
 
@@ -34,12 +40,14 @@ const STARTERS: Record<string, string[]> = {
 interface AnswerBlock {
   key: string;
   chart?: ChatChart;
+  /** The chart's index in its message — what a pin refers to. */
+  chartIndex?: number;
   table?: ChatTable;
 }
 
 @Component({
   selector: 'app-chat',
-  imports: [FormsModule, ButtonModule, SelectModule, LucideAngularModule, EmphasisPipe, ChatChartComponent],
+  imports: [AutofocusDirective, FormsModule, ButtonModule, SelectModule, MenuModule, DialogModule, InputTextModule, LucideAngularModule, EmphasisPipe, ChatChartComponent],
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss',
 })
@@ -51,7 +59,17 @@ export class ChatComponent implements OnInit, OnDestroy {
   private readonly toast = inject(MessageService);
   private readonly confirm = inject(ConfirmationService);
 
+  private readonly dashboardApi = inject(DashboardService);
+
   @ViewChild('scroller') private scroller?: ElementRef<HTMLElement>;
+  @ViewChild('pinMenu') private pinMenu?: Menu;
+
+  /** Charts of this conversation that are pinned, keyed `messageId:chartIndex`. */
+  readonly pins = signal<Map<string, ChartPin>>(new Map());
+  pinItems: MenuItem[] = [];
+  newBoardOpen = false;
+  newBoardName = '';
+  private pinTarget?: { messageId: number; chartIndex: number };
 
   readonly conversations = signal<ConversationSummary[]>([]);
   readonly datasources = signal<Datasource[]>([]);
@@ -116,6 +134,82 @@ export class ChatComponent implements OnInit, OnDestroy {
   private reset(): void {
     this.conversationId.set(null);
     this.messages.set([]);
+    this.pins.set(new Map());
+  }
+
+  private loadPins(conversationId: number): void {
+    this.dashboardApi.pins(conversationId).subscribe({
+      next: (pins) => this.pins.set(new Map(pins.map((p) => [`${p.messageId}:${p.chartIndex}`, p]))),
+    });
+  }
+
+  pinOf(message: ChatMessage, block: AnswerBlock): ChartPin | undefined {
+    return message.id != null && block.chartIndex != null ? this.pins().get(`${message.id}:${block.chartIndex}`) : undefined;
+  }
+
+  /** Opens the dashboard picker for one chart; with no dashboards yet it offers to start one. */
+  openPinMenu(event: Event, message: ChatMessage, block: AnswerBlock): void {
+    if (message.id == null || block.chartIndex == null) return;
+    const target = { messageId: message.id, chartIndex: block.chartIndex };
+    this.pinTarget = target;
+    // The menu opens after the dashboards load, by when the click event has lost its
+    // currentTarget; keep the button so the menu still opens beside it.
+    const anchor = event.currentTarget as HTMLElement;
+    this.dashboardApi.list().subscribe({
+      next: (boards) => {
+        // Flat on purpose: once any top-level entry is a group, PrimeNG renders the rest as headers.
+        this.pinItems = [
+          ...(boards.length
+            ? boards.map((b) => ({
+                label: `${b.name} (${b.chartCount})`,
+                icon: 'pi pi-th-large',
+                command: () => this.pinTo(target, b.id),
+              }))
+            : [{ label: 'My dashboard', icon: 'pi pi-th-large', command: () => this.pinTo(target) }]),
+          { separator: true },
+          { label: 'New dashboard…', icon: 'pi pi-plus', command: () => this.askNewBoard() },
+        ];
+        this.pinMenu?.show({ currentTarget: anchor, target: anchor } as unknown as Event);
+      },
+      error: (err) => this.toast.add({ severity: 'error', summary: 'Could not load dashboards', detail: messageOf(err) }),
+    });
+  }
+
+  private askNewBoard(): void {
+    this.newBoardName = '';
+    this.newBoardOpen = true;
+  }
+
+  createBoardAndPin(): void {
+    const name = this.newBoardName.trim();
+    const target = this.pinTarget;
+    if (!name || !target) return;
+    this.newBoardOpen = false;
+    this.dashboardApi.create(name).subscribe({
+      next: (board) => this.pinTo(target, board.id),
+      error: (err) => this.toast.add({ severity: 'error', summary: 'Could not create the dashboard', detail: messageOf(err) }),
+    });
+  }
+
+  private pinTo(target: { messageId: number; chartIndex: number }, dashboardId?: number): void {
+    this.dashboardApi.pin(target.messageId, target.chartIndex, dashboardId).subscribe({
+      next: () => {
+        this.toast.add({ severity: 'success', summary: 'Pinned to dashboard', life: 2500 });
+        const id = this.conversationId();
+        if (id) this.loadPins(id);
+      },
+      error: (err) => this.toast.add({ severity: 'error', summary: 'Could not pin the chart', detail: messageOf(err) }),
+    });
+  }
+
+  unpin(pin: ChartPin): void {
+    this.dashboardApi.unpin(pin.dashboardId, pin.chartId).subscribe({
+      next: () => {
+        this.toast.add({ severity: 'info', summary: `Removed from ${pin.dashboardName}`, life: 2500 });
+        const id = this.conversationId();
+        if (id) this.loadPins(id);
+      },
+    });
   }
 
   open(id: number): void {
@@ -127,6 +221,7 @@ export class ChatComponent implements OnInit, OnDestroy {
         this.messages.set(messages);
         this.selectedDatasourceId.set(conversation.datasourceId);
         this.loadingMessages.set(false);
+        this.loadPins(id);
         this.scrollToEnd();
       },
       error: (err) => {
@@ -255,6 +350,7 @@ export class ChatComponent implements OnInit, OnDestroy {
       ...charts.map((chart, i) => ({
         key: `${index}-c${i}`,
         chart,
+        chartIndex: i,
         table: tables.find((t) => t.resultId && t.resultId === chart.resultId),
       })),
       ...tables.filter((t) => !t.resultId || !charted.has(t.resultId)).map((table, i) => ({ key: `${index}-t${i}`, table })),

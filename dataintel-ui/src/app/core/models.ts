@@ -142,3 +142,38 @@ export type ChatStreamEvent =
   | { type: 'reset' }
   | { type: 'done'; conversationId: number; messageId: number; response: ChatMessageContent; toolCalls: ChatToolCall[] }
   | { type: 'error'; code: string; message: string };
+
+export interface DashboardSummary {
+  id: number;
+  name: string;
+  chartCount: number;
+  updatedAt: string;
+}
+
+export interface PinnedChart {
+  id: number;
+  title: string;
+  chartType: string;
+  config: Record<string, unknown>;
+  query: string;
+  datasourceId: number;
+  datasourceName?: string;
+  datasourceType?: DatasourceType;
+  position: number;
+  lastRefreshedAt: string | null;
+  lastError: string | null;
+}
+
+export interface DashboardDetail {
+  id: number;
+  name: string;
+  charts: PinnedChart[];
+}
+
+export interface ChartPin {
+  chartId: number;
+  dashboardId: number;
+  dashboardName: string;
+  messageId: number;
+  chartIndex: number;
+}

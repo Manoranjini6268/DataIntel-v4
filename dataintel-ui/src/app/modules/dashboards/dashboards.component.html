@@ -1,0 +1,81 @@
+<div class="page">
+  <header class="head">
+    <div class="boards">
+      @for (b of boards(); track b.id) {
+        <a class="board-tab" [routerLink]="['/dashboards', b.id]" [class.active]="b.id === board()?.id">
+          {{ b.name }} <span class="count">{{ b.chartCount }}</span>
+        </a>
+      }
+      <button type="button" class="board-tab add" (click)="openCreate()" title="New dashboard"><lucide-icon name="plus" [size]="14" /> New</button>
+    </div>
+    @if (board(); as b) {
+      <div class="actions">
+        <p-button label="Refresh all" icon="pi pi-refresh" size="small" [loading]="refreshingAll()" [disabled]="!b.charts.length" (onClick)="refreshAll()" />
+        <p-button icon="pi pi-pencil" size="small" severity="secondary" [text]="true" ariaLabel="Rename dashboard" (onClick)="openRename()" />
+        <p-button icon="pi pi-trash" size="small" severity="danger" [text]="true" ariaLabel="Delete dashboard" (onClick)="removeBoard()" />
+      </div>
+    }
+  </header>
+
+  @if (loading()) {
+    <p class="muted">Loading…</p>
+  } @else if (!board()) {
+    <div class="empty">
+      <lucide-icon name="layout-dashboard" [size]="36" />
+      <h3>No dashboards yet</h3>
+      <p class="muted">Ask a question in Chat, then use <strong>Pin</strong> on any chart in the answer. Pinned charts re-run their query when you refresh.</p>
+      <p-button label="Go to Chat" (onClick)="router.navigate(['/chat'])" />
+    </div>
+  } @else if (!board()!.charts.length) {
+    <div class="empty">
+      <lucide-icon name="pin" [size]="32" />
+      <h3>Nothing pinned to {{ board()!.name }}</h3>
+      <p class="muted">Use <strong>Pin</strong> on a chart in a chat answer to add it here.</p>
+      <p-button label="Go to Chat" (onClick)="router.navigate(['/chat'])" />
+    </div>
+  } @else {
+    <div class="grid">
+      @for (c of board()!.charts; track c.id; let first = $first; let last = $last) {
+        <article class="card" [class.stale]="c.lastError">
+          <div class="card-head">
+            @if (editingTitle() === c.id) {
+              <input class="title-input" [(ngModel)]="titleText" (keydown.enter)="saveTitle(c)" (keydown.escape)="editingTitle.set(null)" (blur)="saveTitle(c)" appAutofocus />
+            } @else {
+              <h3 (dblclick)="startTitle(c)" title="Double-click to rename">{{ c.title }}</h3>
+            }
+            <div class="tools">
+              <button type="button" title="Move left" [disabled]="first" (click)="move(c, -1)"><lucide-icon name="arrow-left" [size]="14" /></button>
+              <button type="button" title="Move right" [disabled]="last" (click)="move(c, 1)"><lucide-icon name="arrow-right" [size]="14" /></button>
+              <button type="button" title="Refresh from live data" (click)="refresh(c)"><lucide-icon name="refresh-cw" [size]="14" [class.spin]="refreshing().has(c.id)" /></button>
+              <button type="button" title="Show SQL" (click)="toggleSql(c.id)"><lucide-icon name="code-2" [size]="14" /></button>
+              <button type="button" title="Rename" (click)="startTitle(c)"><lucide-icon name="pencil" [size]="14" /></button>
+              <button type="button" title="Unpin" class="danger" (click)="unpin(c)"><lucide-icon name="pin-off" [size]="14" /></button>
+            </div>
+          </div>
+          <p class="meta muted">
+            <lucide-icon name="database" [size]="12" /> {{ c.datasourceName }}
+            @if (c.lastRefreshedAt) { · updated {{ c.lastRefreshedAt | date: 'MMM d, HH:mm' }} }
+          </p>
+          @if (c.lastError) {
+            <p class="error"><lucide-icon name="circle-alert" [size]="13" /> Last refresh failed: {{ c.lastError }} — showing the previous data.</p>
+          }
+          @if (openSql().has(c.id)) {
+            <pre class="sql">{{ c.query }}</pre>
+          }
+          <app-chat-chart [config]="c.config" />
+        </article>
+      }
+    </div>
+  }
+</div>
+
+<p-dialog [visible]="nameDialog !== null" (visibleChange)="!$event && (nameDialog = null)" [modal]="true"
+  [header]="nameDialog === 'create' ? 'New dashboard' : 'Rename dashboard'" [style]="{ width: '380px' }">
+  <form class="name-form" (ngSubmit)="saveName()">
+    <input pInputText [(ngModel)]="nameText" name="name" placeholder="Sales overview" maxlength="120" appAutofocus />
+    <div class="name-actions">
+      <p-button label="Cancel" [text]="true" severity="secondary" (onClick)="nameDialog = null" />
+      <p-button [label]="nameDialog === 'create' ? 'Create' : 'Save'" type="submit" [disabled]="!nameText.trim()" />
+    </div>
+  </form>
+</p-dialog>

@@ -1,0 +1,32 @@
+.page { padding: 22px 32px; height: 100%; overflow: auto; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
+.boards { display: flex; gap: 6px; flex-wrap: wrap; }
+.board-tab { border: 1px solid var(--di-border); background: var(--di-surface); border-radius: 18px; padding: 6px 14px; font: inherit; font-size: 13px;
+  color: var(--di-text); text-decoration: none; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.board-tab:hover { border-color: var(--di-blue); }
+.board-tab.active { background: var(--di-blue); border-color: var(--di-blue); color: #fff; }
+.board-tab.add { color: var(--di-muted); border-style: dashed; }
+.count { font-size: 11px; opacity: .7; }
+.actions { display: flex; gap: 4px; align-items: center; }
+.empty { text-align: center; padding: 70px 0; color: var(--di-muted); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.empty h3 { color: var(--di-text); }
+.empty p { max-width: 460px; margin: 0 0 6px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 16px; }
+.card { background: var(--di-surface); border: 1px solid var(--di-border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.card.stale { border-color: #f0d9a8; }
+.card-head { display: flex; align-items: center; gap: 8px; }
+.card-head h3 { font-size: 14px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+.title-input { flex: 1; font: inherit; font-weight: 600; padding: 3px 6px; border: 1px solid var(--di-blue); border-radius: 6px; }
+.tools { display: flex; gap: 2px; }
+.tools button { border: 0; background: transparent; color: var(--di-muted); cursor: pointer; padding: 4px; border-radius: 5px; display: flex; }
+.tools button:hover:not(:disabled) { background: #eef3f8; color: var(--di-text); }
+.tools button.danger:hover { color: var(--di-danger); }
+.tools button:disabled { opacity: .35; cursor: default; }
+.meta { font-size: 12px; margin: 0; display: flex; align-items: center; gap: 4px; }
+.error { font-size: 12px; margin: 0; color: #a86b00; background: #fdf6e7; padding: 6px 8px; border-radius: 6px; display: flex; gap: 6px; align-items: center; }
+.sql { margin: 0; padding: 8px 10px; font-size: 12px; white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; background: #f8fafc; border-radius: 6px; }
+.spin { animation: spin 1s linear infinite; display: inline-flex; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.name-form { display: flex; flex-direction: column; gap: 14px; }
+.name-form input { width: 100%; }
+.name-actions { display: flex; justify-content: flex-end; gap: 8px; }
