@@ -10,6 +10,7 @@
     </div>
     @if (board(); as b) {
       <div class="actions">
+        @if (saving()) { <span class="muted saving">Saving layout…</span> }
         <p-button label="Refresh all" icon="pi pi-refresh" size="small" [loading]="refreshingAll()" [disabled]="!b.charts.length" (onClick)="refreshAll()" />
         <p-button icon="pi pi-pencil" size="small" severity="secondary" [text]="true" ariaLabel="Rename dashboard" (onClick)="openRename()" />
         <p-button icon="pi pi-trash" size="small" severity="danger" [text]="true" ariaLabel="Delete dashboard" (onClick)="removeBoard()" />
@@ -34,20 +35,32 @@
       <p-button label="Go to Chat" (onClick)="router.navigate(['/chat'])" />
     </div>
   } @else {
-    <div class="grid">
-      @for (c of board()!.charts; track c.id; let first = $first; let last = $last) {
-        <article class="card" [class.stale]="c.lastError">
-          <div class="card-head">
+    <div #grid class="grid" cdkDropList [cdkDropListData]="board()!.charts" cdkDropListOrientation="mixed"
+      (cdkDropListDropped)="dropped($event)" [class.dragging]="dragging()"
+      [style.grid-template-columns]="gridTemplate()" [style.grid-auto-rows.px]="rowHeight" [style.gap.px]="gap">
+      @for (c of board()!.charts; track c.id) {
+        <article class="card" cdkDrag [cdkDragData]="c" [cdkDragDisabled]="resizing() !== null"
+          (cdkDragStarted)="dragging.set(true)" (cdkDragEnded)="dragging.set(false)"
+          [class.stale]="c.lastError" [class.is-resizing]="resizing()?.id === c.id"
+          [style.grid-column]="'span ' + span(c)" [style.grid-row]="'span ' + rows(c)">
+          <ng-template cdkDragPlaceholder>
+            <div class="placeholder" [style.grid-column]="'span ' + span(c)" [style.grid-row]="'span ' + rows(c)"></div>
+          </ng-template>
+          <ng-template cdkDragPreview [matchSize]="true">
+            <div class="drag-preview"><span>{{ c.title }}</span></div>
+          </ng-template>
+
+          <div class="card-head" cdkDragHandle title="Drag to move">
+            <span class="grip" aria-hidden="true">⋮⋮</span>
             @if (editingTitle() === c.id) {
-              <input class="title-input" [(ngModel)]="titleText" (keydown.enter)="saveTitle(c)" (keydown.escape)="editingTitle.set(null)" (blur)="saveTitle(c)" appAutofocus />
+              <input class="title-input" [(ngModel)]="titleText" (keydown.enter)="saveTitle(c)" (keydown.escape)="editingTitle.set(null)"
+                (blur)="saveTitle(c)" (pointerdown)="$event.stopPropagation()" appAutofocus />
             } @else {
-              <h3 (dblclick)="startTitle(c)" title="Double-click to rename">{{ c.title }}</h3>
+              <h3 (dblclick)="startTitle(c)" title="Drag to move · double-click to rename">{{ c.title }}</h3>
             }
-            <div class="tools">
-              <button type="button" title="Move left" [disabled]="first" (click)="move(c, -1)"><lucide-icon name="arrow-left" [size]="14" /></button>
-              <button type="button" title="Move right" [disabled]="last" (click)="move(c, 1)"><lucide-icon name="arrow-right" [size]="14" /></button>
+            <div class="tools" (pointerdown)="$event.stopPropagation()" (mousedown)="$event.stopPropagation()" (touchstart)="$event.stopPropagation()">
               <button type="button" title="Refresh from live data" (click)="refresh(c)"><lucide-icon name="refresh-cw" [size]="14" [class.spin]="refreshing().has(c.id)" /></button>
-              <button type="button" title="Show SQL" (click)="toggleSql(c.id)"><lucide-icon name="code-2" [size]="14" /></button>
+              <button type="button" title="Show SQL" [class.on]="openSql().has(c.id)" (click)="toggleSql(c.id)"><lucide-icon name="code-2" [size]="14" /></button>
               <button type="button" title="Rename" (click)="startTitle(c)"><lucide-icon name="pencil" [size]="14" /></button>
               <button type="button" title="Unpin" class="danger" (click)="unpin(c)"><lucide-icon name="pin-off" [size]="14" /></button>
             </div>
@@ -57,12 +70,21 @@
             @if (c.lastRefreshedAt) { · updated {{ c.lastRefreshedAt | date: 'MMM d, HH:mm' }} }
           </p>
           @if (c.lastError) {
-            <p class="error"><lucide-icon name="circle-alert" [size]="13" /> Last refresh failed: {{ c.lastError }} — showing the previous data.</p>
+            <p class="error" [title]="c.lastError"><lucide-icon name="circle-alert" [size]="13" /> Last refresh failed: {{ c.lastError }} Showing the previous data.</p>
           }
-          @if (openSql().has(c.id)) {
-            <pre class="sql">{{ c.query }}</pre>
+          <div class="body">
+            <app-chat-chart [config]="c.config" [fill]="true" />
+            @if (openSql().has(c.id)) {
+              <pre class="sql">{{ c.query }}</pre>
+            }
+          </div>
+
+          <span class="resize e" title="Drag to change the width" (pointerdown)="startResize($event, c, 'e')"></span>
+          <span class="resize s" title="Drag to change the height" (pointerdown)="startResize($event, c, 's')"></span>
+          <span class="resize se" title="Drag to resize" (pointerdown)="startResize($event, c, 'se')"></span>
+          @if (resizing()?.id === c.id) {
+            <span class="size-badge">{{ columns() === 12 ? resizing()!.span : resizing()!.span + ' / ' + columns() }} col × {{ resizing()!.height }} rows</span>
           }
-          <app-chat-chart [config]="c.config" />
         </article>
       }
     </div>

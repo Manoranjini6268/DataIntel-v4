@@ -24,3 +24,9 @@ html, body {
 h1, h2, h3 { margin: 0; font-weight: 600; }
 .muted { color: var(--di-muted); }
 .error-text { color: var(--di-danger); }
+
+/* While a dashboard chart is being resized the cursor holds its shape everywhere, and text is not selected. */
+body.di-resizing { user-select: none; }
+body.di-resizing-e, body.di-resizing-e * { cursor: ew-resize !important; }
+body.di-resizing-s, body.di-resizing-s * { cursor: ns-resize !important; }
+body.di-resizing-se, body.di-resizing-se * { cursor: nwse-resize !important; }

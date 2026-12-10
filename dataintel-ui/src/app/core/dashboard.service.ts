@@ -53,6 +53,11 @@ export class DashboardService {
     return this.http.post<DashboardDetail>(`${this.base}/${dashboardId}/refresh`, {});
   }
 
+  /** Saves the board's grid: every chart in display order with its width and height. */
+  saveLayout(dashboardId: number, charts: { id: number; width: number; height: number }[]): Observable<DashboardDetail> {
+    return this.http.put<DashboardDetail>(`${this.base}/${dashboardId}/layout`, { charts });
+  }
+
   reorder(dashboardId: number, chartIds: number[]): Observable<DashboardDetail> {
     return this.http.post<DashboardDetail>(`${this.base}/${dashboardId}/charts/order`, { chartIds });
   }

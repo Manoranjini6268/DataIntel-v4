@@ -160,6 +160,10 @@ export interface PinnedChart {
   datasourceName?: string;
   datasourceType?: DatasourceType;
   position: number;
+  /** Columns of the 12-column grid. */
+  width: number;
+  /** Grid rows. */
+  height: number;
   lastRefreshedAt: string | null;
   lastError: string | null;
 }

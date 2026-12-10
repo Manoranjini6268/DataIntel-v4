@@ -25,6 +25,8 @@ export interface ChartView {
   datasourceName?: string;
   datasourceType?: string;
   position: number;
+  width: number;
+  height: number;
   lastRefreshedAt: Date | null;
   lastError: string | null;
 }
@@ -159,6 +161,23 @@ export class DashboardService {
     return this.get(tenantId, dashboardId);
   }
 
+  /**
+   * Saves the board's layout in one go: the order charts flow in and each one's size.
+   * Ids that are not this board's are ignored, so a stale client cannot move another
+   * board's charts.
+   */
+  async saveLayout(tenantId: number, dashboardId: number, items: { id: number; width: number; height: number }[]) {
+    await this.find(tenantId, dashboardId);
+    const owned = new Set((await this.charts.find({ where: { dashboardId }, select: { id: true } })).map((c) => c.id));
+    const layout = items.filter((item) => owned.has(item.id));
+    await this.charts.manager.transaction(async (manager) => {
+      for (const [position, item] of layout.entries()) {
+        await manager.update(DashboardChart, { id: item.id, dashboardId }, { position, width: item.width, height: item.height });
+      }
+    });
+    return this.get(tenantId, dashboardId);
+  }
+
   async refreshChart(tenantId: number, dashboardId: number, chartId: number): Promise<ChartView> {
     const chart = await this.findChart(tenantId, dashboardId, chartId);
     return this.redraw(tenantId, chart);
@@ -284,6 +303,8 @@ function view(chart: DashboardChart): ChartView {
     datasourceName: chart.datasource?.name,
     datasourceType: chart.datasource?.type,
     position: chart.position,
+    width: chart.width,
+    height: chart.height,
     lastRefreshedAt: chart.lastRefreshedAt,
     lastError: chart.lastError,
   };

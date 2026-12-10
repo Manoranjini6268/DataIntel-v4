@@ -49,6 +49,14 @@ export class DashboardChart {
   @Column({ type: 'int', default: 0 })
   position: number;
 
+  /** Columns it spans on the dashboard's 12-column grid. */
+  @Column({ type: 'int', default: 6 })
+  width: number;
+
+  /** Rows it spans; each row is a fixed height in the UI. */
+  @Column({ type: 'int', default: 5 })
+  height: number;
+
   /** The answer it was pinned from, so chat can show it as pinned. */
   @Column({ name: 'source_message_id', type: 'int', nullable: true })
   sourceMessageId: number | null;

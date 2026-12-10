@@ -1,8 +1,8 @@
-import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Put } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { TenantId } from '../../common/tenant/tenant';
 import { DashboardService } from './dashboard.service';
-import { DashboardNameDto, PinChartDto, RenameChartDto, ReorderChartsDto } from './dtos/dashboard.dto';
+import { DashboardNameDto, PinChartDto, RenameChartDto, ReorderChartsDto, SaveLayoutDto } from './dtos/dashboard.dto';
 
 @ApiTags('Dashboards')
 @Controller('dashboards')
@@ -56,6 +56,12 @@ export class DashboardController {
   @ApiOperation({ summary: "Re-run every pinned chart's query and redraw it from the new rows" })
   refreshAll(@TenantId() tenantId: number, @Param('id', ParseIntPipe) id: number) {
     return this.dashboards.refreshAll(tenantId, id);
+  }
+
+  @Put(':id/layout')
+  @ApiOperation({ summary: "Save the board's grid layout: chart order plus each chart's width (of 12 columns) and height (rows)" })
+  saveLayout(@TenantId() tenantId: number, @Param('id', ParseIntPipe) id: number, @Body() body: SaveLayoutDto) {
+    return this.dashboards.saveLayout(tenantId, id, body.charts);
   }
 
   @Post(':id/charts/order')

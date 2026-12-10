@@ -13,14 +13,25 @@ const MAX_TICK_LABEL = 22;
 /**
  * Draws a Chart.js config the API compiled with flint-chart from a query's rows. The
  * config is complete; this only sizes it and keeps long category labels readable.
+ *
+ * In chat the chart picks its own height. With `fill` (a dashboard cell) it takes the
+ * size of its container instead, and Chart.js redraws as the cell is resized.
  */
 @Component({
   selector: 'app-chat-chart',
-  template: `<div class="frame" [style.height.px]="height"><canvas #canvas></canvas></div>`,
-  styles: `.frame { position: relative; width: 100%; }`,
+  template: `<div class="frame" [class.fill]="fill()" [style.height.px]="fill() ? null : height"><canvas #canvas></canvas></div>`,
+  styles: `
+    :host { display: block; min-height: 0; }
+    :host(.fill) { height: 100%; }
+    .frame { position: relative; width: 100%; }
+    .frame.fill { height: 100%; }
+  `,
+  host: { '[class.fill]': 'fill()' },
 })
 export class ChatChartComponent implements AfterViewInit, OnDestroy {
   readonly config = input.required<Record<string, unknown>>();
+  /** Fill the container (a dashboard cell) rather than choosing a height. */
+  readonly fill = input(false);
   @ViewChild('canvas') private canvas?: ElementRef<HTMLCanvasElement>;
   private chart?: Chart;
   height = CHART_HEIGHT_PX;
@@ -59,7 +70,8 @@ export class ChatChartComponent implements AfterViewInit, OnDestroy {
     if (scale && ['bar', 'line'].includes(String(config.type))) {
       scale.ticks = {
         ...(scale.ticks ?? {}),
-        autoSkip: !horizontal,
+        // In a fixed-size cell every label cannot always fit; Chart.js skips some instead of overlapping.
+        autoSkip: !horizontal || this.fill(),
         callback(this: any, value: number | string) {
           const label = String(this.getLabelForValue(Number(value)) ?? value);
           return label.length > MAX_TICK_LABEL ? `${label.slice(0, MAX_TICK_LABEL - 1)}…` : label;
