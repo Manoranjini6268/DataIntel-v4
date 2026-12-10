@@ -1,0 +1,108 @@
+import { ChartCompilerService, humanize, semanticTypes } from './chart-compiler.service';
+import { StoredResult } from './chat-agent-context';
+
+function stored(id: string, columns: [string, 'number' | 'string' | 'date'][], rows: Record<string, unknown>[]): StoredResult {
+  return {
+    id,
+    query: 'SELECT …',
+    result: { columns: columns.map(([name, type]) => ({ name, type })), rows, rowCount: rows.length, truncated: false, durationMs: 1, sql: 'SELECT …' },
+  };
+}
+
+const byCountry = stored('r1', [['country', 'string'], ['revenue', 'number']], [
+  { country: 'DE', revenue: 300 },
+  { country: 'US', revenue: 500 },
+  { country: 'FR', revenue: 100 },
+]);
+
+describe('ChartCompilerService', () => {
+  const compiler = new ChartCompilerService();
+
+  it('draws a chart from the stored rows, never from the agent', () => {
+    const content = compiler.toClientContent(
+      { message: 'Revenue by country', charts: [{ resultId: 'r1', chartType: 'Bar Chart', x: 'country', y: 'revenue' }] },
+      new Map([['r1', byCountry]]),
+    );
+    const data = content.charts?.[0].config['data'] as { labels: string[]; datasets: { data: number[]; label: string }[] };
+    expect(data.labels).toEqual(['DE', 'US', 'FR']);
+    expect(data.datasets[0].data).toEqual([300, 500, 100]);
+    expect(data.datasets[0].label).toBe('Revenue');
+    // A charted result is tabled too, so the client can toggle.
+    expect(content.tables?.[0].rows).toHaveLength(3);
+  });
+
+  it('ignores a chart that names a result this turn did not produce, and shows the real one instead', () => {
+    const content = compiler.toClientContent(
+      { message: 'x', charts: [{ resultId: 'r9', chartType: 'Bar Chart', x: 'a', y: 'b' }] },
+      new Map([['r1', byCountry]]),
+    );
+    expect(content.charts?.every((chart) => chart.resultId === 'r1')).toBe(true);
+    expect(content.tables?.[0].resultId).toBe('r1');
+  });
+
+  it('maps x/y onto a pie\'s slice and size channels', () => {
+    const content = compiler.toClientContent(
+      { message: 'Share', charts: [{ resultId: 'r1', chartType: 'Pie Chart', x: 'country', y: 'revenue' }] },
+      new Map([['r1', byCountry]]),
+    );
+    expect(content.charts?.[0].config['type']).toBe('pie');
+  });
+
+  it('turns a single-row result into headline figures', () => {
+    const total = stored('r1', [['total_orders', 'number']], [{ total_orders: 1284 }]);
+    const content = compiler.toClientContent({ message: '1,284 orders', tables: [{ resultId: 'r1' }] }, new Map([['r1', total]]));
+    expect(content.kpis).toEqual([{ field: 'total_orders', label: 'Total orders', value: 1284, semanticType: 'Count' }]);
+    expect(content.tables).toBeUndefined();
+  });
+
+  it('respects "no chart" in the question', () => {
+    const content = compiler.toClientContent(
+      { message: 'x', charts: [{ resultId: 'r1', chartType: 'Bar Chart', x: 'country', y: 'revenue' }] },
+      new Map([['r1', byCountry]]),
+      'revenue by country as a table, no chart',
+    );
+    expect(content.charts).toBeUndefined();
+  });
+
+  it('draws a trend when the agent attached nothing', () => {
+    const trend = stored('r1', [['month', 'string'], ['orders', 'number']], [
+      { month: '2026-03', orders: 4 },
+      { month: '2026-01', orders: 2 },
+      { month: '2026-02', orders: 3 },
+    ]);
+    const content = compiler.toClientContent({ message: 'Orders by month' }, new Map([['r1', trend]]));
+    expect(content.charts?.[0].chartType).toBe('Line Chart');
+    expect((content.charts?.[0].config['data'] as { labels: string[] }).labels).toEqual(['2026-01', '2026-02', '2026-03']);
+  });
+
+  it('draws several measures as one series each, not their sum', () => {
+    const two = stored('r1', [['month', 'string'], ['orders', 'number'], ['revenue', 'number']], [
+      { month: '2026-01', orders: 2, revenue: 20 },
+      { month: '2026-02', orders: 3, revenue: 30 },
+    ]);
+    const content = compiler.toClientContent(
+      { message: 'x', charts: [{ resultId: 'r1', chartType: 'Bar Chart', x: 'month', y: ['orders', 'revenue'] }] },
+      new Map([['r1', two]]),
+    );
+    expect((content.charts?.[0].config['data'] as { datasets: unknown[] }).datasets).toHaveLength(2);
+  });
+});
+
+describe('helpers', () => {
+  it('humanizes field names', () => {
+    expect(humanize('total_revenue')).toBe('Total revenue');
+    expect(humanize('orderCount')).toBe('Order count');
+  });
+
+  it('infers semantic types', () => {
+    const types = semanticTypes(
+      [
+        { name: 'month', type: 'string' },
+        { name: 'revenue', type: 'number' },
+        { name: 'order_count', type: 'number' },
+      ],
+      [{ month: '2026-01', revenue: 1, order_count: 2 }],
+    );
+    expect(types).toEqual({ month: 'YearMonth', revenue: 'Amount', order_count: 'Count' });
+  });
+});
