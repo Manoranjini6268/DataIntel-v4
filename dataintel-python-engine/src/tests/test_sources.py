@@ -31,3 +31,17 @@ def test_json_values():
 
 def test_lexical_ranks_by_name_first(mysql_manifest):
     assert lexical(mysql_manifest, "total orders by status")[0] == "orders"
+
+
+def test_es_dates_at_midnight_read_as_days():
+    from src.modules.sources.es_client import es_value
+
+    assert es_value("2025-01-01T00:00:00.000Z") == "2025-01-01"
+    assert es_value("2025-01-01T09:30:00.000Z") == "2025-01-01T09:30:00.000Z"
+    assert es_value(3) == 3
+
+
+def test_es_order_by_hint():
+    from src.modules.query.sql_error_hints import es_hint
+
+    assert "bare aggregate" in es_hint("line 1:142: Cannot order by non-grouped column [revenue]")

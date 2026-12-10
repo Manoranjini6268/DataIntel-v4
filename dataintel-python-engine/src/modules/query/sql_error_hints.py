@@ -46,6 +46,9 @@ def es_hint(message: str) -> str:
     if re.search(r"text field|cannot (be )?(used|sort|group)|No keyword/multi-field defined", text, re.IGNORECASE):
         return ("That field is full-text: it cannot be grouped or sorted. Use its keyword sub-field or another "
                 "keyword field; filter text with MATCH(field, 'words').")
+    if re.search(r"Cannot order by non-grouped column", text, re.IGNORECASE):
+        return ("ES SQL orders by a grouped column or a bare aggregate (ORDER BY SUM(amount) DESC), not by an "
+                "expression over one: drop ROUND() from the ordered column or order by the aggregate itself.")
     if re.search(r"line \d+:\d+", text):
         return ("ES SQL could not parse it. ES SQL has no JOINs or subqueries in FROM, quotes identifiers with "
                 "double quotes and strings with single quotes, and buckets dates with DATE_TRUNC or HISTOGRAM.")

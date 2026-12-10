@@ -4,6 +4,8 @@ cdmp-python-engine. Queries go to the `_sql` endpoint, which is read-only by des
 
 from __future__ import annotations
 
+import re
+
 import base64
 import json
 import ssl
@@ -150,7 +152,7 @@ class EsClient:
         truncated = len(rows) > max_rows or bool(cursor)
         return QueryResult(
             columns=[ResultColumn(name=c["name"], type=es_column_type(c.get("type", ""))) for c in columns],
-            rows=[{c["name"]: values[i] for i, c in enumerate(columns)} for values in rows[:max_rows]],
+            rows=[{c["name"]: es_value(values[i]) for i, c in enumerate(columns)} for values in rows[:max_rows]],
             truncated=truncated,
             duration_ms=int((time.monotonic() - started) * 1000),
             sql=sql,
@@ -196,3 +198,15 @@ def es_column_type(kind: str) -> str:
     if kind in {"keyword", "text", "constant_keyword", "ip", "wildcard"}:
         return "string"
     return "unknown"
+
+
+_MIDNIGHT_UTC = re.compile(r"^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?Z$")
+
+
+def es_value(value):
+    """A date bucket at UTC midnight reads as its day, as MySQL returns a DATE."""
+    if isinstance(value, str):
+        match = _MIDNIGHT_UTC.match(value)
+        if match:
+            return match.group(1)
+    return value
