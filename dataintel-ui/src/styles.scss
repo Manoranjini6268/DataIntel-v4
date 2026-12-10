@@ -30,3 +30,4 @@ body.di-resizing { user-select: none; }
 body.di-resizing-e, body.di-resizing-e * { cursor: ew-resize !important; }
 body.di-resizing-s, body.di-resizing-s * { cursor: ns-resize !important; }
 body.di-resizing-se, body.di-resizing-se * { cursor: nwse-resize !important; }
+body.di-dragging, body.di-dragging * { cursor: grabbing !important; user-select: none; }

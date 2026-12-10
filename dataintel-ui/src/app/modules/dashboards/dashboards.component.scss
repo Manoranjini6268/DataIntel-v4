@@ -11,7 +11,15 @@
 .empty { text-align: center; padding: 70px 0; color: var(--di-muted); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .empty h3 { color: var(--di-text); }
 .empty p { max-width: 460px; margin: 0 0 6px; }
-.grid { display: grid; grid-auto-flow: row; align-items: stretch; padding-bottom: 24px; }
+.grid { display: grid; position: relative; padding-bottom: 24px; }
+/* While arranging, faint cells show the grid a chart snaps to. */
+.grid.editing {
+  background-image:
+    linear-gradient(to right, rgba(53, 142, 215, .05) calc(100% - var(--di-gap, 16px)), transparent 0),
+    linear-gradient(to bottom, rgba(53, 142, 215, .05) calc(100% - var(--di-gap, 16px)), transparent 0);
+  background-size: calc((100% + 16px) / 12) var(--di-row), calc((100% + 16px) / 12) var(--di-row);
+  background-blend-mode: multiply; border-radius: 8px;
+}
 .card { position: relative; background: var(--di-surface); border: 1px solid var(--di-border); border-radius: 12px; padding: 12px 14px 14px;
   display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; overflow: hidden;
   transition: box-shadow .15s ease, border-color .15s ease; }
@@ -20,6 +28,7 @@
 .card.is-resizing { border-color: var(--di-blue); box-shadow: 0 0 0 3px rgba(53, 142, 215, .18); }
 .card-head { display: flex; align-items: center; gap: 6px; cursor: grab; user-select: none; touch-action: none; }
 .card-head:active { cursor: grabbing; }
+.grid.locked .card-head { cursor: default; touch-action: auto; }
 .grip { color: #b4c0cd; font-size: 12px; letter-spacing: -2px; line-height: 1; }
 .card-head h3 { font-size: 14px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title-input { flex: 1; min-width: 0; font: inherit; font-weight: 600; padding: 3px 6px; border: 1px solid var(--di-blue); border-radius: 6px; cursor: text; }
@@ -46,12 +55,10 @@
 .card:hover .resize.se::after, .card.is-resizing .resize.se::after { border-color: var(--di-blue); }
 .size-badge { position: absolute; right: 22px; bottom: 6px; z-index: 3; font-size: 11px; background: var(--di-blue); color: #fff; padding: 2px 8px; border-radius: 10px; }
 
-/* Drag and drop. */
-.placeholder { border: 2px dashed #9cc4e8; border-radius: 12px; background: rgba(53, 142, 215, .06); min-height: 100%; }
-.drag-preview { background: var(--di-surface); border: 1px solid var(--di-blue); border-radius: 12px; box-shadow: 0 12px 32px rgba(16, 35, 58, .18);
-  padding: 14px 16px; font-weight: 600; font-size: 14px; opacity: .95; }
-.card.cdk-drag-animating { transition: transform 200ms cubic-bezier(0, 0, .2, 1); }
-.grid.cdk-drop-list-dragging .card:not(.cdk-drag-placeholder) { transition: transform 200ms cubic-bezier(0, 0, .2, 1); }
+/* Drag and drop: the card follows the pointer above everything; the placeholder shows where it lands. */
+.placeholder { border: 2px dashed #9cc4e8; border-radius: 12px; background: rgba(53, 142, 215, .08); pointer-events: none; }
+.card.lifted { z-index: 10; }
+.card.is-moving { box-shadow: 0 16px 40px rgba(16, 35, 58, .22); border-color: var(--di-blue); opacity: .92; cursor: grabbing; pointer-events: none; }
 .saving { font-size: 12px; margin-right: 8px; }
 .spin { animation: spin 1s linear infinite; display: inline-flex; }
 @keyframes spin { to { transform: rotate(360deg); } }

@@ -8,6 +8,7 @@ import { ChatMessage } from './models/entities/chat-message.entity';
 import { Init1765350000000 } from './database/migrations/1765350000000-Init';
 import { Dashboards1765360000000 } from './database/migrations/1765360000000-Dashboards';
 import { DashboardChartSize1765370000000 } from './database/migrations/1765370000000-DashboardChartSize';
+import { DashboardChartPlacement1765380000000 } from './database/migrations/1765380000000-DashboardChartPlacement';
 import { Dashboard } from './models/entities/dashboard.entity';
 import { DashboardChart } from './models/entities/dashboard-chart.entity';
 import { DashboardModule } from './features/dashboard/dashboard.module';
@@ -31,7 +32,7 @@ import { TenantMiddleware } from './common/tenant/tenant';
         entities: [Tenant, Datasource, ChatConversation, ChatMessage, Dashboard, DashboardChart],
         // Schema changes go through migrations, never synchronize: a column renamed in an
         // entity would otherwise drop the data behind it.
-        migrations: [Init1765350000000, Dashboards1765360000000, DashboardChartSize1765370000000],
+        migrations: [Init1765350000000, Dashboards1765360000000, DashboardChartSize1765370000000, DashboardChartPlacement1765380000000],
         migrationsRun: true,
         synchronize: false,
         timezone: 'Z',

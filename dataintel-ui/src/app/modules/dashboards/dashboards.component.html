@@ -35,22 +35,19 @@
       <p-button label="Go to Chat" (onClick)="router.navigate(['/chat'])" />
     </div>
   } @else {
-    <div #grid class="grid" cdkDropList [cdkDropListData]="board()!.charts" cdkDropListOrientation="mixed"
-      (cdkDropListDropped)="dropped($event)" [class.dragging]="dragging()"
-      [style.grid-template-columns]="gridTemplate()" [style.grid-auto-rows.px]="rowHeight" [style.gap.px]="gap">
+    <div #grid class="grid" [class.editing]="gesture()?.active" [class.locked]="!editable()"
+      [style.grid-template-columns]="gridTemplate()" [style.grid-template-rows]="'repeat(' + gridRows() + ', ' + rowHeight + 'px)'"
+      [style.grid-auto-rows.px]="rowHeight" [style.gap.px]="gap" [style.--di-row.px]="rowHeight + gap">
+      @if (gesture()?.active) {
+        <!-- Where the chart will land. -->
+        <div class="placeholder" [style.grid-area]="area(cell(gestureChart()!))"></div>
+      }
       @for (c of board()!.charts; track c.id) {
-        <article class="card" cdkDrag [cdkDragData]="c" [cdkDragDisabled]="resizing() !== null"
-          (cdkDragStarted)="dragging.set(true)" (cdkDragEnded)="dragging.set(false)"
-          [class.stale]="c.lastError" [class.is-resizing]="resizing()?.id === c.id"
-          [style.grid-column]="'span ' + span(c)" [style.grid-row]="'span ' + rows(c)">
-          <ng-template cdkDragPlaceholder>
-            <div class="placeholder" [style.grid-column]="'span ' + span(c)" [style.grid-row]="'span ' + rows(c)"></div>
-          </ng-template>
-          <ng-template cdkDragPreview [matchSize]="true">
-            <div class="drag-preview"><span>{{ c.title }}</span></div>
-          </ng-template>
-
-          <div class="card-head" cdkDragHandle title="Drag to move">
+        <article class="card" [style.grid-area]="area(cell(c))" [style.transform]="dragTransform(c)"
+          [class.stale]="c.lastError" [class.lifted]="gesture()?.active && gesture()?.id === c.id"
+          [class.is-resizing]="gesture()?.active && gesture()?.kind === 'resize' && gesture()?.id === c.id"
+          [class.is-moving]="gesture()?.active && gesture()?.kind === 'move' && gesture()?.id === c.id">
+          <div class="card-head" (pointerdown)="startMove($event, c)" [title]="editable() ? 'Drag to move' : ''">
             <span class="grip" aria-hidden="true">⋮⋮</span>
             @if (editingTitle() === c.id) {
               <input class="title-input" [(ngModel)]="titleText" (keydown.enter)="saveTitle(c)" (keydown.escape)="editingTitle.set(null)"
@@ -79,11 +76,13 @@
             }
           </div>
 
+          @if (editable()) {
           <span class="resize e" title="Drag to change the width" (pointerdown)="startResize($event, c, 'e')"></span>
           <span class="resize s" title="Drag to change the height" (pointerdown)="startResize($event, c, 's')"></span>
           <span class="resize se" title="Drag to resize" (pointerdown)="startResize($event, c, 'se')"></span>
-          @if (resizing()?.id === c.id) {
-            <span class="size-badge">{{ columns() === 12 ? resizing()!.span : resizing()!.span + ' / ' + columns() }} col × {{ resizing()!.height }} rows</span>
+          }
+          @if (gesture()?.active && gesture()?.kind === 'resize' && gesture()?.id === c.id) {
+            <span class="size-badge">{{ cell(c).w }} col × {{ cell(c).h }} rows</span>
           }
         </article>
       }

@@ -49,6 +49,14 @@ export class DashboardChart {
   @Column({ type: 'int', default: 0 })
   position: number;
 
+  /** Its left column on the 12-column grid, from 0. */
+  @Column({ name: 'grid_x', type: 'int', default: 0 })
+  x: number;
+
+  /** Its top row on the grid, from 0. */
+  @Column({ name: 'grid_y', type: 'int', default: 0 })
+  y: number;
+
   /** Columns it spans on the dashboard's 12-column grid. */
   @Column({ type: 'int', default: 6 })
   width: number;

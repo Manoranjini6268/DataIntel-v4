@@ -56,10 +56,24 @@ export const MIN_CHART_WIDTH = 3;
 export const MIN_CHART_HEIGHT = 3;
 export const MAX_CHART_HEIGHT = 16;
 
+export const MAX_GRID_ROW = 1000;
+
 export class ChartLayoutItemDto {
   @ApiProperty()
   @IsInt()
   id: number;
+
+  @ApiProperty({ minimum: 0, maximum: GRID_COLUMNS - MIN_CHART_WIDTH, description: 'Left column, from 0' })
+  @IsInt()
+  @Min(0)
+  @Max(GRID_COLUMNS - MIN_CHART_WIDTH)
+  x: number;
+
+  @ApiProperty({ minimum: 0, description: 'Top row, from 0' })
+  @IsInt()
+  @Min(0)
+  @Max(MAX_GRID_ROW)
+  y: number;
 
   @ApiProperty({ minimum: MIN_CHART_WIDTH, maximum: GRID_COLUMNS })
   @IsInt()
@@ -75,7 +89,7 @@ export class ChartLayoutItemDto {
 }
 
 export class SaveLayoutDto {
-  @ApiProperty({ type: [ChartLayoutItemDto], description: 'Every chart of the board, in display order, with its size' })
+  @ApiProperty({ type: [ChartLayoutItemDto], description: 'Every chart of the board with its place and size' })
   @IsArray()
   @ArrayMaxSize(200)
   @ValidateNested({ each: true })

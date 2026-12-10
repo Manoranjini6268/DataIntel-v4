@@ -8,6 +8,7 @@ import { ChatConversation } from '../../models/entities/chat-conversation.entity
 import { ChartCompilerService, humanize } from '../chat/agent/chart-compiler.service';
 import type { ChartSpec } from '../chat/agent/chat-agent-context';
 import type { ResultColumn } from '../engine/engine.types';
+import { GRID_COLUMNS } from './dtos/dashboard.dto';
 import { EngineClient } from '../engine/engine.client';
 import { EngineError } from '../engine/engine.types';
 
@@ -25,6 +26,8 @@ export interface ChartView {
   datasourceName?: string;
   datasourceType?: string;
   position: number;
+  x: number;
+  y: number;
   width: number;
   height: number;
   lastRefreshedAt: Date | null;
@@ -80,7 +83,7 @@ export class DashboardService {
     const charts = await this.charts.find({
       where: { dashboardId: id },
       relations: { datasource: true },
-      order: { position: 'ASC', id: 'ASC' },
+      order: { y: 'ASC', x: 'ASC', id: 'ASC' },
     });
     return { id: dashboard.id, name: dashboard.name, charts: charts.map(view) };
   }
@@ -110,6 +113,12 @@ export class DashboardService {
     if (existing) return view(existing);
 
     const last = await this.charts.findOne({ where: { dashboardId: dashboard.id }, order: { position: 'DESC' } });
+    // A new chart goes on a fresh row below everything else on the board.
+    const bottom = await this.charts
+      .createQueryBuilder('c')
+      .select('COALESCE(MAX(c.grid_y + c.height), 0)', 'bottom')
+      .where('c.dashboard_id = :id', { id: dashboard.id })
+      .getRawOne<{ bottom: string | number }>();
     const saved = await this.charts.save(
       this.charts.create({
         dashboardId: dashboard.id,
@@ -120,6 +129,8 @@ export class DashboardService {
         spec: chart.spec ?? null,
         config: chart.config,
         position: (last?.position ?? -1) + 1,
+        x: 0,
+        y: Number(bottom?.bottom ?? 0),
         sourceMessageId: messageId,
         sourceChartIndex: chartIndex,
         lastRefreshedAt: message.createdAt,
@@ -162,17 +173,21 @@ export class DashboardService {
   }
 
   /**
-   * Saves the board's layout in one go: the order charts flow in and each one's size.
-   * Ids that are not this board's are ignored, so a stale client cannot move another
-   * board's charts.
+   * Saves the board's layout in one go: each chart's place and size. Ids that are not
+   * this board's are ignored, so a stale client cannot move another board's charts.
+   * Position follows reading order (top to bottom, then left to right), which is how
+   * the charts stack on a phone.
    */
-  async saveLayout(tenantId: number, dashboardId: number, items: { id: number; width: number; height: number }[]) {
+  async saveLayout(tenantId: number, dashboardId: number, items: { id: number; x: number; y: number; width: number; height: number }[]) {
     await this.find(tenantId, dashboardId);
     const owned = new Set((await this.charts.find({ where: { dashboardId }, select: { id: true } })).map((c) => c.id));
-    const layout = items.filter((item) => owned.has(item.id));
+    const layout = items
+      .filter((item) => owned.has(item.id))
+      .map((item) => ({ ...item, width: Math.min(item.width, GRID_COLUMNS - item.x) }))
+      .sort((a, b) => a.y - b.y || a.x - b.x);
     await this.charts.manager.transaction(async (manager) => {
       for (const [position, item] of layout.entries()) {
-        await manager.update(DashboardChart, { id: item.id, dashboardId }, { position, width: item.width, height: item.height });
+        await manager.update(DashboardChart, { id: item.id, dashboardId }, { position, x: item.x, y: item.y, width: item.width, height: item.height });
       }
     });
     return this.get(tenantId, dashboardId);
@@ -303,6 +318,8 @@ function view(chart: DashboardChart): ChartView {
     datasourceName: chart.datasource?.name,
     datasourceType: chart.datasource?.type,
     position: chart.position,
+    x: chart.x,
+    y: chart.y,
     width: chart.width,
     height: chart.height,
     lastRefreshedAt: chart.lastRefreshedAt,

@@ -6,26 +6,15 @@ export const MIN_WIDTH = 3;
 export const MIN_HEIGHT = 3;
 export const MAX_HEIGHT = 16;
 
-/** Below these container widths the grid drops to 6 columns, then to one. */
-const MEDIUM_PX = 1100;
-const NARROW_PX = 720;
+/**
+ * Below this width (a phone) the charts stack in one column. Above it the full
+ * 12-column grid is shown and charts can be arranged, so the layout looks the same
+ * on any desktop or tablet window and can be edited in all of them.
+ */
+const STACK_BELOW_PX = 640;
 
 export function columnsFor(containerWidth: number): number {
-  if (containerWidth >= MEDIUM_PX) return GRID_COLUMNS;
-  if (containerWidth >= NARROW_PX) return GRID_COLUMNS / 2;
-  return 1;
-}
-
-/** A width stored in 12-column units, as the grid currently shows it. */
-export function spanFor(width: number, columns: number): number {
-  if (columns === 1) return 1;
-  const scale = GRID_COLUMNS / columns;
-  return Math.max(1, Math.min(columns, Math.round(width / scale)));
-}
-
-/** A span in the current grid, back in 12-column units for storage. */
-export function widthFor(span: number, columns: number): number {
-  return clamp(span * (GRID_COLUMNS / columns), MIN_WIDTH, GRID_COLUMNS);
+  return containerWidth >= STACK_BELOW_PX ? GRID_COLUMNS : 1;
 }
 
 export function clamp(value: number, min: number, max: number): number {
@@ -34,3 +23,67 @@ export function clamp(value: number, min: number, max: number): number {
 
 /** Which edges a resize handle moves. */
 export type ResizeEdge = 'e' | 's' | 'se';
+
+/** A chart's cell on the grid: left column, top row, columns and rows spanned. */
+export interface Cell {
+  id: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function overlaps(a: Cell, b: Cell): boolean {
+  return a.id !== b.id && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+const readingOrder = (a: Cell, b: Cell) => a.y - b.y || a.x - b.x || a.id - b.id;
+
+/**
+ * Settles a layout so no two charts overlap and nothing floats above an empty gap.
+ * The `anchor` chart (the one being dragged or resized) is placed first, exactly where
+ * the user put it, rising only into space that is empty above it; every other chart
+ * then takes the highest free spot at or above its own row in its own columns, moving
+ * down only as far as it must to clear the charts already placed.
+ */
+export function settle(cells: Cell[], anchorId?: number): Cell[] {
+  const anchor = cells.find((c) => c.id === anchorId);
+  const rest = cells.filter((c) => c.id !== anchorId).sort(readingOrder);
+  const placed: Cell[] = [];
+  for (const cell of anchor ? [anchor, ...rest] : rest) {
+    const next = { ...cell };
+    while (next.y > 0 && !placed.some((p) => overlaps({ ...next, y: next.y - 1 }, p))) next.y--;
+    while (placed.some((p) => overlaps(next, p))) next.y++;
+    placed.push(next);
+  }
+  return placed;
+}
+
+/** The layout after moving or resizing one chart to `target`. */
+export function place(cells: Cell[], target: Cell): Cell[] {
+  return settle(cells.map((c) => (c.id === target.id ? target : c)), target.id);
+}
+
+/**
+ * The layout as a narrower grid shows it. Six columns halve every place and width and
+ * settle the result; one column stacks the charts in reading order. Stored places are
+ * never changed by this, only how they are drawn.
+ */
+export function fitTo(cells: Cell[], columns: number): Cell[] {
+  if (columns >= GRID_COLUMNS) return cells;
+  if (columns === 1) {
+    let y = 0;
+    return [...cells].sort(readingOrder).map((c) => {
+      const cell = { ...c, x: 0, w: 1, y };
+      y += c.h;
+      return cell;
+    });
+  }
+  const scale = GRID_COLUMNS / columns;
+  return settle(
+    cells.map((c) => {
+      const w = clamp(Math.round(c.w / scale), 1, columns);
+      return { ...c, w, x: clamp(Math.floor(c.x / scale), 0, columns - w) };
+    }),
+  );
+}

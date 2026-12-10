@@ -1,5 +1,4 @@
 import { Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
-import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDragPlaceholder, CdkDragPreview, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -15,33 +14,48 @@ import { DashboardDetail, DashboardSummary, PinnedChart } from '@core/models';
 import { ChatChartComponent } from '../chat/chat-chart/chat-chart.component';
 import { messageOf } from '../datasources/datasources.component';
 import {
+  Cell,
   GAP_PX,
+  GRID_COLUMNS,
   MAX_HEIGHT,
   MIN_HEIGHT,
+  MIN_WIDTH,
   ROW_HEIGHT_PX,
   ResizeEdge,
   clamp,
   columnsFor,
-  spanFor,
-  widthFor,
+  fitTo,
+  place,
+  settle,
 } from './dashboard-grid';
 
 /** A save this long after the last drag or resize, so one gesture is one request. */
 const LAYOUT_SAVE_DELAY_MS = 400;
+/** The pointer has to travel this far before a press on a header becomes a drag. */
+const DRAG_THRESHOLD_PX = 4;
+/** Near the top or bottom of the scrolling area a drag scrolls the page. */
+const AUTO_SCROLL_EDGE_PX = 56;
+const AUTO_SCROLL_STEP_PX = 14;
 
-interface ResizeState {
-  chartId: number;
-  edge: ResizeEdge;
+/** A drag or resize in progress. */
+interface Gesture {
+  kind: 'move' | 'resize';
+  id: number;
+  edge?: ResizeEdge;
+  start: Cell;
   startX: number;
   startY: number;
-  startSpan: number;
-  startHeight: number;
-  columnPx: number;
+  /** Where in the card the pointer took hold, so the card stays under it. */
+  grabX: number;
+  grabY: number;
+  pointerX: number;
+  pointerY: number;
+  active: boolean;
 }
 
 @Component({
   selector: 'app-dashboards',
-  imports: [AutofocusDirective, CdkDropList, CdkDrag, CdkDragHandle, CdkDragPlaceholder, CdkDragPreview, FormsModule, DatePipe, RouterLink, ButtonModule, DialogModule, InputTextModule, LucideAngularModule, ChatChartComponent],
+  imports: [AutofocusDirective, FormsModule, DatePipe, RouterLink, ButtonModule, DialogModule, InputTextModule, LucideAngularModule, ChatChartComponent],
   templateUrl: './dashboards.component.html',
   styleUrl: './dashboards.component.scss',
 })
@@ -67,20 +81,37 @@ export class DashboardsComponent implements OnInit, OnDestroy {
   private sub?: Subscription;
   private readonly zone = inject(NgZone);
 
-  /** Columns the grid shows now: 12, 6 or 1, from the grid's own width. */
-  readonly columns = signal(12);
+  /** Columns the grid shows now: 12, or 1 on a phone, from the grid's own width. */
+  readonly columns = signal(GRID_COLUMNS);
   readonly rowHeight = ROW_HEIGHT_PX;
   readonly gap = GAP_PX;
-  /** The chart being resized, with its live size for the badge. */
-  readonly resizing = signal<{ id: number; span: number; height: number } | null>(null);
-  readonly dragging = signal(false);
   readonly saving = signal(false);
   readonly gridTemplate = computed(() => `repeat(${this.columns()}, minmax(0, 1fr))`);
+  /** Charts are arranged on the full 12-column grid; narrower grids only show the result. */
+  readonly editable = computed(() => this.columns() === GRID_COLUMNS);
+
+  /** The layout while a chart is being dragged or resized, before it is kept. */
+  private readonly preview = signal<Cell[] | null>(null);
+  readonly gesture = signal<Gesture | null>(null);
+
+  /** Every chart's place as stored, settled so nothing overlaps. */
+  private readonly stored = computed(() =>
+    settle((this.board()?.charts ?? []).map((c) => ({ id: c.id, x: c.x, y: c.y, w: c.width, h: c.height }))),
+  );
+  /** Where each chart is drawn now, by id. */
+  readonly cells = computed(() => new Map(fitTo(this.preview() ?? this.stored(), this.columns()).map((c) => [c.id, c])));
+  /** Rows the grid needs, plus room below while dragging so a chart can be dropped there. */
+  readonly gridRows = computed(() => {
+    let bottom = 0;
+    for (const c of this.cells().values()) bottom = Math.max(bottom, c.y + c.h);
+    const g = this.gesture();
+    return g?.active ? bottom + g.start.h : bottom;
+  });
 
   private gridEl?: HTMLElement;
   private observer?: ResizeObserver;
-  private resizeState?: ResizeState;
   private saveTimer?: ReturnType<typeof setTimeout>;
+  private scrollFrame?: number;
 
   /** The grid appears once a board with charts loads; watch its width from then on. */
   @ViewChild('grid') set gridRef(ref: ElementRef<HTMLElement> | undefined) {
@@ -105,101 +136,176 @@ export class DashboardsComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.sub?.unsubscribe();
     this.observer?.disconnect();
+    this.stopListening();
     // Leaving the page mid-debounce still saves the last gesture.
     this.flushLayout();
-    this.endResize();
   }
 
-  span(chart: PinnedChart): number {
-    const live = this.resizing();
-    return live?.id === chart.id ? live.span : spanFor(chart.width, this.columns());
+  /** The chart being dragged or resized. */
+  gestureChart(): PinnedChart | undefined {
+    const id = this.gesture()?.id;
+    return this.board()?.charts.find((c) => c.id === id);
   }
 
-  rows(chart: PinnedChart): number {
-    const live = this.resizing();
-    return live?.id === chart.id ? live.height : chart.height;
+  cell(chart: PinnedChart): Cell {
+    return this.cells().get(chart.id) ?? { id: chart.id, x: 0, y: 0, w: this.columns(), h: chart.height };
   }
 
-  dropped(event: CdkDragDrop<PinnedChart[]>): void {
-    const board = this.board();
-    if (!board || event.previousIndex === event.currentIndex) return;
-    const charts = [...board.charts];
-    moveItemInArray(charts, event.previousIndex, event.currentIndex);
-    this.board.set({ ...board, charts });
-    this.scheduleSave();
+  area(cell: Cell): string {
+    return `${cell.y + 1} / ${cell.x + 1} / span ${cell.h} / span ${cell.w}`;
   }
 
-  /**
-   * Starts resizing from a handle. Sizes snap to whole columns and rows as the pointer
-   * moves, so the grid reflows live and charts never overlap.
-   */
+  /** The dragged card follows the pointer; its cell below shows where it will land. */
+  dragTransform(chart: PinnedChart): string | null {
+    const g = this.gesture();
+    if (!g?.active || g.kind !== 'move' || g.id !== chart.id || !this.gridEl) return null;
+    const { left, top } = this.cellOrigin(this.cell(chart));
+    return `translate(${g.pointerX - g.grabX - left}px, ${g.pointerY - g.grabY - top}px)`;
+  }
+
+  /** Starts a drag from a card's header: the card can go to any cell, empty or not. */
+  startMove(event: PointerEvent, chart: PinnedChart): void {
+    if (!this.editable() || event.button !== 0 || this.editingTitle() === chart.id) return;
+    const card = (event.currentTarget as HTMLElement).closest('.card') as HTMLElement;
+    const rect = card.getBoundingClientRect();
+    this.begin(event, { kind: 'move', id: chart.id, grabX: event.clientX - rect.left, grabY: event.clientY - rect.top });
+  }
+
+  /** Starts resizing from an edge or corner; sizes snap to whole columns and rows. */
   startResize(event: PointerEvent, chart: PinnedChart, edge: ResizeEdge): void {
-    if (!this.gridEl || event.button !== 0) return;
-    event.preventDefault();
+    if (!this.editable() || event.button !== 0) return;
     event.stopPropagation();
-    const columns = this.columns();
-    const width = this.gridEl.clientWidth;
-    this.resizeState = {
-      chartId: chart.id,
-      edge,
-      startX: event.clientX,
-      startY: event.clientY,
-      startSpan: spanFor(chart.width, columns),
-      startHeight: chart.height,
-      columnPx: (width - (columns - 1) * GAP_PX) / columns,
-    };
-    this.resizing.set({ id: chart.id, span: this.resizeState.startSpan, height: chart.height });
-    // Listen on the document so a fast pointer that leaves the handle keeps resizing.
-    document.addEventListener('pointermove', this.onResizeMove);
-    document.addEventListener('pointerup', this.onResizeEnd);
-    document.addEventListener('pointercancel', this.onResizeEnd);
+    this.begin(event, { kind: 'resize', id: chart.id, edge, grabX: 0, grabY: 0 });
     document.body.classList.add('di-resizing', `di-resizing-${edge}`);
   }
 
-  private readonly onResizeMove = (event: PointerEvent): void => {
-    const state = this.resizeState;
-    if (!state) return;
-    const columns = this.columns();
-    const dx = event.clientX - state.startX;
-    const dy = event.clientY - state.startY;
-    const span = state.edge === 's' || columns === 1
-      ? state.startSpan
-      : clamp(state.startSpan + Math.round(dx / (state.columnPx + GAP_PX)), Math.min(columns, minSpan(columns)), columns);
-    const height = state.edge === 'e'
-      ? state.startHeight
-      : clamp(state.startHeight + Math.round(dy / (ROW_HEIGHT_PX + GAP_PX)), MIN_HEIGHT, MAX_HEIGHT);
-    const live = this.resizing();
-    if (live && (live.span !== span || live.height !== height)) {
-      this.zone.run(() => this.resizing.set({ id: state.chartId, span, height }));
-    }
+  private begin(event: PointerEvent, g: Pick<Gesture, 'kind' | 'id' | 'edge' | 'grabX' | 'grabY'>): void {
+    const start = this.stored().find((c) => c.id === g.id);
+    if (!start || !this.gridEl) return;
+    event.preventDefault();
+    this.gesture.set({
+      ...g,
+      start,
+      startX: event.clientX,
+      startY: event.clientY,
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      active: g.kind === 'resize',
+    });
+    if (g.kind === 'resize') this.preview.set(this.stored());
+    // Listen on the document so a fast pointer that leaves the card keeps the gesture going.
+    document.addEventListener('pointermove', this.onMove);
+    document.addEventListener('pointerup', this.onEnd);
+    document.addEventListener('pointercancel', this.onCancel);
+    document.addEventListener('keydown', this.onKey);
+  }
+
+  private readonly onMove = (event: PointerEvent): void => {
+    const g = this.gesture();
+    if (!g) return;
+    const moved = Math.hypot(event.clientX - g.startX, event.clientY - g.startY) >= DRAG_THRESHOLD_PX;
+    const active = g.active || moved;
+    if (!active) return;
+    if (!g.active) document.body.classList.add('di-dragging');
+    this.zone.run(() => {
+      this.gesture.set({ ...g, active, pointerX: event.clientX, pointerY: event.clientY });
+      this.track();
+    });
+    this.autoScroll(event.clientY);
   };
 
-  private readonly onResizeEnd = (): void => {
-    const state = this.resizeState;
-    const live = this.resizing();
-    this.endResize();
-    const board = this.board();
-    if (!state || !live || !board) return;
-    const chart = board.charts.find((c) => c.id === state.chartId);
-    if (!chart) return;
-    const columns = this.columns();
-    // A width only changes when it was dragged; a height-only drag keeps the stored width
-    // exactly, even when the current grid shows it rounded.
-    const width = live.span === state.startSpan ? chart.width : widthFor(live.span, columns);
-    if (width === chart.width && live.height === chart.height) return;
+  /** Works out the cell under the pointer and lays the other charts out around it. */
+  private track(): void {
+    const g = this.gesture();
+    if (!g?.active || !this.gridEl) return;
+    const step = this.columnPx() + GAP_PX;
+    const rowStep = ROW_HEIGHT_PX + GAP_PX;
+    const grid = this.gridEl.getBoundingClientRect();
+    let target: Cell;
+    if (g.kind === 'move') {
+      const x = clamp(Math.round((g.pointerX - g.grabX - grid.left) / step), 0, GRID_COLUMNS - g.start.w);
+      const y = Math.max(0, Math.round((g.pointerY - g.grabY - grid.top) / rowStep));
+      target = { ...g.start, x, y };
+    } else {
+      const w = g.edge === 's' ? g.start.w : clamp(g.start.w + Math.round((g.pointerX - g.startX) / step), MIN_WIDTH, GRID_COLUMNS - g.start.x);
+      const h = g.edge === 'e' ? g.start.h : clamp(g.start.h + Math.round((g.pointerY - g.startY) / rowStep), MIN_HEIGHT, MAX_HEIGHT);
+      target = { ...g.start, w, h };
+    }
+    const next = place(this.stored(), target);
+    if (!sameLayout(next, this.preview())) this.preview.set(next);
+  }
+
+  private readonly onEnd = (): void => {
+    const g = this.gesture();
+    const layout = this.preview();
     this.zone.run(() => {
-      this.board.set({ ...board, charts: board.charts.map((c) => (c.id === chart.id ? { ...c, width, height: live.height } : c)) });
+      this.finish();
+      if (!g?.active || !layout || sameLayout(layout, this.stored())) return;
+      const byId = new Map(layout.map((c) => [c.id, c]));
+      this.board.update((b) =>
+        b
+          ? {
+              ...b,
+              charts: b.charts.map((c) => {
+                const cell = byId.get(c.id);
+                return cell ? { ...c, x: cell.x, y: cell.y, width: cell.w, height: cell.h } : c;
+              }),
+            }
+          : b,
+      );
       this.scheduleSave();
     });
   };
 
-  private endResize(): void {
-    document.removeEventListener('pointermove', this.onResizeMove);
-    document.removeEventListener('pointerup', this.onResizeEnd);
-    document.removeEventListener('pointercancel', this.onResizeEnd);
-    document.body.classList.remove('di-resizing', 'di-resizing-e', 'di-resizing-s', 'di-resizing-se');
-    this.resizeState = undefined;
-    this.resizing.set(null);
+  /** Escape, or a cancelled pointer, puts everything back where it was. */
+  private readonly onCancel = (): void => this.zone.run(() => this.finish());
+  private readonly onKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') this.onCancel();
+  };
+
+  private finish(): void {
+    this.stopListening();
+    this.gesture.set(null);
+    this.preview.set(null);
+  }
+
+  private stopListening(): void {
+    document.removeEventListener('pointermove', this.onMove);
+    document.removeEventListener('pointerup', this.onEnd);
+    document.removeEventListener('pointercancel', this.onCancel);
+    document.removeEventListener('keydown', this.onKey);
+    document.body.classList.remove('di-dragging', 'di-resizing', 'di-resizing-e', 'di-resizing-s', 'di-resizing-se');
+    if (this.scrollFrame) cancelAnimationFrame(this.scrollFrame);
+    this.scrollFrame = undefined;
+  }
+
+  private columnPx(): number {
+    const columns = this.columns();
+    return ((this.gridEl?.clientWidth ?? 0) - (columns - 1) * GAP_PX) / columns;
+  }
+
+  /** The viewport position of a cell's top-left corner. */
+  private cellOrigin(cell: Cell): { left: number; top: number } {
+    const grid = this.gridEl!.getBoundingClientRect();
+    return { left: grid.left + cell.x * (this.columnPx() + GAP_PX), top: grid.top + cell.y * (ROW_HEIGHT_PX + GAP_PX) };
+  }
+
+  /** Scrolls while the pointer is held near the top or bottom edge of the scrolling area. */
+  private autoScroll(pointerY: number): void {
+    if (this.scrollFrame) cancelAnimationFrame(this.scrollFrame);
+    this.scrollFrame = undefined;
+    const scroller = scrollParent(this.gridEl);
+    const box = scroller === document.scrollingElement ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+    const delta = pointerY < box.top + AUTO_SCROLL_EDGE_PX ? -AUTO_SCROLL_STEP_PX : pointerY > box.bottom - AUTO_SCROLL_EDGE_PX ? AUTO_SCROLL_STEP_PX : 0;
+    if (!delta) return;
+    const tick = () => {
+      const before = scroller.scrollTop;
+      scroller.scrollTop += delta;
+      if (scroller.scrollTop === before || !this.gesture()?.active) return;
+      this.zone.run(() => this.track());
+      this.scrollFrame = requestAnimationFrame(tick);
+    };
+    this.scrollFrame = requestAnimationFrame(tick);
   }
 
   private scheduleSave(): void {
@@ -218,7 +324,8 @@ export class DashboardsComponent implements OnInit, OnDestroy {
     const board = this.board();
     if (!board) return;
     this.saving.set(true);
-    this.api.saveLayout(board.id, board.charts.map((c) => ({ id: c.id, width: c.width, height: c.height }))).subscribe({
+    const layout = board.charts.map((c) => ({ id: c.id, x: c.x, y: c.y, width: c.width, height: c.height }));
+    this.api.saveLayout(board.id, layout).subscribe({
       next: () => this.saving.set(false),
       error: (err) => {
         this.saving.set(false);
@@ -382,7 +489,20 @@ export class DashboardsComponent implements OnInit, OnDestroy {
   }
 }
 
-/** The narrowest span the current grid allows (3 of 12 columns → 2 of 6). */
-function minSpan(columns: number): number {
-  return Math.max(1, spanFor(3, columns));
+function sameLayout(a: Cell[] | null, b: Cell[] | null): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  const byId = new Map(b.map((c) => [c.id, c]));
+  return a.every((c) => {
+    const o = byId.get(c.id);
+    return !!o && o.x === c.x && o.y === c.y && o.w === c.w && o.h === c.h;
+  });
+}
+
+/** The nearest ancestor that scrolls vertically, or the page. */
+function scrollParent(el: HTMLElement | undefined): HTMLElement {
+  for (let node = el?.parentElement; node; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY;
+    if ((overflow === 'auto' || overflow === 'scroll') && node.scrollHeight > node.clientHeight) return node;
+  }
+  return document.scrollingElement as HTMLElement;
 }
