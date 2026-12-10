@@ -1,0 +1,140 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <h1>Datasources</h1>
+      <p class="muted">Connect MySQL or Elasticsearch, then ask questions about it in Chat.</p>
+    </div>
+    <p-button label="Add datasource" icon="pi pi-plus" (onClick)="openCreate()" />
+  </header>
+
+  @if (loading()) {
+    <p class="muted">Loading…</p>
+  } @else if (!datasources().length) {
+    <div class="empty">
+      <lucide-icon name="database" [size]="36" />
+      <h3>No datasources yet</h3>
+      <p class="muted">Add a MySQL database or an Elasticsearch cluster to start asking questions.</p>
+      <p-button label="Add datasource" icon="pi pi-plus" (onClick)="openCreate()" />
+    </div>
+  } @else {
+    <div class="grid">
+      @for (ds of datasources(); track ds.id) {
+        <article class="card">
+          <div class="card-top">
+            <span class="type" [class.es]="ds.type === 'ELASTICSEARCH'">{{ ds.type === 'MYSQL' ? 'MySQL' : 'Elasticsearch' }}</span>
+            <p-tag [value]="ds.status" [severity]="statusSeverity(ds)" />
+          </div>
+          <h3>{{ ds.name }}</h3>
+          <p class="conn muted">
+            {{ ds.host }}:{{ ds.port }}@if (ds.databaseName && ds.databaseName !== '*') { / {{ ds.databaseName }} }
+          </p>
+          @if (ds.status === 'FAILED' && ds.lastError) {
+            <p class="error-text small">{{ ds.lastError }}</p>
+          }
+          @if (ds.lastTestedAt) {
+            <p class="muted small">Tested {{ ds.lastTestedAt | date: 'medium' }}</p>
+          }
+          <div class="actions">
+            <p-button label="Chat" icon="pi pi-comments" size="small" [disabled]="ds.status !== 'CONNECTED'" (onClick)="chatWith(ds)" />
+            <p-button label="Schema" icon="pi pi-sitemap" size="small" severity="secondary" [outlined]="true" (onClick)="openSchema(ds)" />
+            <p-button icon="pi pi-refresh" size="small" severity="secondary" [text]="true" [loading]="testingId() === ds.id"
+              ariaLabel="Test connection" (onClick)="test(ds)" />
+            <p-button icon="pi pi-pencil" size="small" severity="secondary" [text]="true" ariaLabel="Edit" (onClick)="openEdit(ds)" />
+            <p-button icon="pi pi-trash" size="small" severity="danger" [text]="true" ariaLabel="Delete" (onClick)="remove(ds)" />
+          </div>
+        </article>
+      }
+    </div>
+  }
+</div>
+
+<p-dialog [(visible)]="dialogOpen" [modal]="true" [style]="{ width: '520px' }" [header]="editing ? 'Edit datasource' : 'Add datasource'">
+  <form class="form" (ngSubmit)="save()">
+    <label>Type
+      <p-select [options]="typeOptions" [(ngModel)]="form.type" name="type" optionLabel="label" optionValue="value"
+        (onChange)="onTypeChange($event.value)" styleClass="w-full" />
+    </label>
+    <label>Name
+      <input pInputText [(ngModel)]="form.name" name="name" placeholder="Production shop" required />
+    </label>
+    <div class="row">
+      <label class="grow">Host
+        <input pInputText [(ngModel)]="form.host" name="host" placeholder="localhost" required />
+      </label>
+      <label class="port">Port
+        <p-inputnumber [(ngModel)]="form.port" name="port" [useGrouping]="false" [min]="1" [max]="65535" />
+      </label>
+    </div>
+    <label>{{ form.type === 'MYSQL' ? 'Database' : 'Index pattern (optional)' }}
+      <input pInputText [(ngModel)]="form.databaseName" name="databaseName" [placeholder]="form.type === 'MYSQL' ? 'shop' : '* (all indices)'" />
+    </label>
+    <div class="row">
+      <label class="grow">Username @if (form.type === 'ELASTICSEARCH') { <span class="muted">(optional)</span> }
+        <input pInputText [(ngModel)]="form.username" name="username" autocomplete="off" />
+      </label>
+      <label class="grow">Password
+        <p-password [(ngModel)]="form.password" name="password" [feedback]="false" [toggleMask]="true"
+          [placeholder]="editing ? 'Unchanged' : ''" autocomplete="new-password" styleClass="w-full" inputStyleClass="w-full" />
+      </label>
+    </div>
+    <label class="switch"><p-toggleswitch [(ngModel)]="form.useSsl" name="useSsl" /> Use SSL / HTTPS</label>
+
+    @if (formTest(); as result) {
+      <div class="test-result" [class.ok]="result.ok">
+        <lucide-icon [name]="result.ok ? 'circle-check-big' : 'circle-alert'" [size]="16" />
+        {{ result.ok ? 'Connected' + (result.serverVersion ? ' — server ' + result.serverVersion : '') : result.message }}
+      </div>
+    }
+    @if (formError()) {
+      <p class="error-text">{{ formError() }}</p>
+    }
+
+    <div class="form-actions">
+      <p-button label="Test connection" severity="secondary" [outlined]="true" [loading]="testingForm()" (onClick)="testForm()" />
+      <span class="spacer"></span>
+      <p-button label="Cancel" [text]="true" severity="secondary" (onClick)="dialogOpen = false" />
+      <p-button [label]="editing ? 'Save' : 'Add'" type="submit" [loading]="saving()" />
+    </div>
+  </form>
+</p-dialog>
+
+<p-dialog [(visible)]="schemaOpen" [modal]="true" [style]="{ width: '760px' }" [header]="'Schema — ' + (schemaFor()?.name ?? '')">
+  <div class="schema-bar">
+    <input pInputText placeholder="Filter tables and columns" [ngModel]="schemaFilter()" (ngModelChange)="schemaFilter.set($event)" />
+    @if (schemaFor(); as ds) {
+      <p-button label="Refresh" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true" [loading]="schemaLoading()" (onClick)="openSchema(ds, true)" />
+    }
+  </div>
+  @if (schemaError()) {
+    <p class="error-text">{{ schemaError() }}</p>
+  } @else if (schemaLoading() && !schema()) {
+    <p class="muted">Reading the schema…</p>
+  } @else {
+    <div class="schema">
+      @for (model of filteredModels(); track model.name) {
+        <details>
+          <summary>
+            <strong>{{ model.name }}</strong>
+            <span class="muted">{{ model.kind }} · {{ model.columns.length }} columns
+              @if (model.rowEstimate != null) { · ~{{ model.rowEstimate | number }} {{ model.kind === 'index' ? 'docs' : 'rows' }} }</span>
+          </summary>
+          <table>
+            @for (col of model.columns; track col.name) {
+              <tr>
+                <td class="mono">{{ col.name }}</td>
+                <td class="muted mono">{{ col.type }}</td>
+                <td>
+                  @if (col.primaryKey) { <span class="chip">PK</span> }
+                  @if (col.references) { <span class="chip">→ {{ col.references }}</span> }
+                  @if (col.values?.length) { <span class="muted small">{{ col.values!.join(', ') }}</span> }
+                </td>
+              </tr>
+            }
+          </table>
+        </details>
+      } @empty {
+        <p class="muted">Nothing matches.</p>
+      }
+    </div>
+  }
+</p-dialog>

@@ -1,0 +1,36 @@
+.page { padding: 28px 36px; height: 100%; overflow: auto; }
+.page-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
+.page-head p { margin: 4px 0 0; }
+.empty { text-align: center; padding: 70px 0; color: var(--di-muted); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.empty h3 { color: var(--di-text); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.card { background: var(--di-surface); border: 1px solid var(--di-border); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 4px; }
+.card h3 { font-size: 16px; margin-top: 8px; }
+.card-top { display: flex; justify-content: space-between; align-items: center; }
+.type { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #00758f; background: #e6f4f7; padding: 3px 8px; border-radius: 6px; }
+.type.es { color: #a35f00; background: #fdf3e2; }
+.conn { margin: 0; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.small { font-size: 12px; margin: 2px 0; }
+.actions { display: flex; gap: 6px; align-items: center; margin-top: 12px; }
+.form { display: flex; flex-direction: column; gap: 14px; }
+.form label { display: flex; flex-direction: column; gap: 6px; font-weight: 500; font-size: 13px; }
+.form input[pInputText] { width: 100%; }
+.row { display: flex; gap: 12px; }
+.grow { flex: 1; min-width: 0; }
+.port { width: 120px; }
+.switch { flex-direction: row !important; align-items: center; gap: 10px !important; }
+.test-result { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 8px; background: #fdecec; color: var(--di-danger); font-size: 13px; }
+.test-result.ok { background: #e8f6ee; color: var(--di-success); }
+.form-actions { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.spacer { flex: 1; }
+:host ::ng-deep .w-full { width: 100%; }
+:host ::ng-deep .port .p-inputnumber, :host ::ng-deep .port input { width: 100%; }
+.schema-bar { display: flex; gap: 10px; margin-bottom: 12px; }
+.schema-bar input { flex: 1; }
+.schema { max-height: 60vh; overflow: auto; }
+details { border: 1px solid var(--di-border); border-radius: 8px; margin-bottom: 8px; }
+summary { padding: 10px 12px; cursor: pointer; display: flex; gap: 10px; align-items: baseline; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td { padding: 6px 12px; border-top: 1px solid var(--di-border); vertical-align: top; }
+.mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: nowrap; }
+.chip { font-size: 11px; background: #eef3f8; border-radius: 4px; padding: 1px 6px; margin-right: 6px; }

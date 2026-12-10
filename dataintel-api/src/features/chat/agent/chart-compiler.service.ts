@@ -379,14 +379,55 @@ export function humanize(field: string): string {
 function relabel(config: Record<string, unknown>, columns: ResultColumn[]): void {
   const names = new Map(columns.map((c) => [c.name, humanize(c.name)]));
   const data = config['data'] as { datasets?: { label?: string }[] } | undefined;
-  for (const dataset of data?.datasets ?? []) {
+  const datasets = data?.datasets ?? [];
+  for (const dataset of datasets) {
     if (dataset.label && names.has(dataset.label)) dataset.label = names.get(dataset.label);
   }
   const scales = (config['options'] as { scales?: Record<string, { title?: { text?: string } }> } | undefined)?.scales ?? {};
   for (const scale of Object.values(scales)) {
     const text = scale?.title?.text;
-    if (typeof text === 'string' && names.has(text)) scale.title!.text = names.get(text);
+    if (typeof text !== 'string') continue;
+    if (names.has(text)) scale.title!.text = names.get(text);
+    // Several measures share one axis under flint's internal name: title it by theirs.
+    else if (text.startsWith('__flint')) scale.title!.text = datasets.map((d) => d.label).filter(Boolean).join(' / ');
   }
+  splitAxes(config);
+}
+
+/** Two series whose sizes differ by more than this share no axis: the smaller one would read as flat. */
+const AXIS_SPLIT_RATIO = 20;
+
+/**
+ * Two measures of very different size — orders in the hundreds, revenue in the
+ * hundred-thousands — drawn on one axis flatten the smaller to a line along zero. The
+ * smaller one moves to a second axis on the right, titled with its own name.
+ */
+function splitAxes(config: Record<string, unknown>): void {
+  if (!['bar', 'line'].includes(String(config['type']))) return;
+  const options = (config['options'] ??= {}) as { indexAxis?: string; scales?: Record<string, Record<string, unknown>> };
+  if (options.indexAxis === 'y') return;
+  const datasets = ((config['data'] as { datasets?: Record<string, unknown>[] })?.datasets ?? []) as {
+    label?: string;
+    data?: unknown[];
+    yAxisID?: string;
+  }[];
+  if (datasets.length !== 2) return;
+  const peak = (d: { data?: unknown[] }) =>
+    Math.max(0, ...(d.data ?? []).map((v) => Math.abs(Number(typeof v === 'object' && v ? (v as { y?: unknown }).y : v)) || 0));
+  const [a, b] = datasets.map(peak);
+  if (!a || !b || Math.max(a, b) / Math.min(a, b) < AXIS_SPLIT_RATIO) return;
+  const [large, small] = a >= b ? datasets : [datasets[1], datasets[0]];
+  small.yAxisID = 'y1';
+  const scales = (options.scales ??= {});
+  const y = (scales['y'] ??= {});
+  y['title'] = { ...((y['title'] as object) ?? {}), display: true, text: large.label };
+  scales['y1'] = {
+    position: 'right',
+    beginAtZero: true,
+    grid: { drawOnChartArea: false },
+    title: { display: true, text: small.label },
+    ticks: (y['ticks'] as object) ?? {},
+  };
 }
 
 /** Flint's own bookkeeping (`_width`, `_pivot`…) is not Chart.js configuration. */

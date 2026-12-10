@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dataintel-ui",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "dataintel-ui", "start"],
+      "port": 4200
+    }
+  ]
+}

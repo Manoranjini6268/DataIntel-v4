@@ -106,3 +106,25 @@ describe('helpers', () => {
     expect(types).toEqual({ month: 'YearMonth', revenue: 'Amount', order_count: 'Count' });
   });
 });
+
+describe('measures of different size', () => {
+  it('puts the smaller measure on its own axis and titles both by name', () => {
+    const compiler = new ChartCompilerService();
+    const monthly = stored('r1', [['month', 'string'], ['orders', 'number'], ['revenue', 'number']], [
+      { month: '2026-01', orders: 120, revenue: 58000 },
+      { month: '2026-02', orders: 98, revenue: 47000 },
+    ]);
+    const content = compiler.toClientContent(
+      { message: 'x', charts: [{ resultId: 'r1', chartType: 'Line Chart', x: 'month', y: ['orders', 'revenue'] }] },
+      new Map([['r1', monthly]]),
+    );
+    const config = content.charts![0].config as {
+      data: { datasets: { label: string; yAxisID?: string }[] };
+      options: { scales: Record<string, { title?: { text?: string } }> };
+    };
+    expect(config.data.datasets.find((d) => d.label === 'Orders')?.yAxisID).toBe('y1');
+    expect(config.options.scales['y'].title?.text).toBe('Revenue');
+    expect(config.options.scales['y1'].title?.text).toBe('Orders');
+    expect(JSON.stringify(config)).not.toContain('__flint');
+  });
+});
