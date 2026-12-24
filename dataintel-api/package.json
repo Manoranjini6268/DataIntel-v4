@@ -12,11 +12,14 @@
     "test": "jest",
     "test:int": "jest --testRegex \\.int-spec\\.ts$ --maxWorkers=2 --forceExit",
     "type-check": "tsc --noEmit",
-    "sample:setup": "ts-node src/features/sample/setup-sample.ts"
+    "sample:setup": "ts-node src/features/sample/setup-sample.ts",
+    "langfuse:setup": "ts-node src/features/tracing/langfuse-setup.ts"
   },
   "dependencies": {
     "@elastic/elasticsearch": "^7.17.0",
     "@mastra/core": "^1.76.0",
+    "@mastra/langfuse": "^1.8.1",
+    "@mastra/observability": "^1.25.3",
     "@nestjs/common": "^11.0.0",
     "@nestjs/config": "^4.0.0",
     "@nestjs/core": "^11.0.0",

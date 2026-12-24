@@ -60,10 +60,12 @@ export class ChatService {
     );
     emit({ type: CHAT_STREAM_EVENT.CONVERSATION, conversationId: conversation.id, title: conversation.title, datasourceId });
 
+    const turn = { tenantId, userId: owner.userId, conversationId: conversation.id };
     try {
       if (!datasource) {
         // General Chat: a plain answer, and nothing is ever queried.
         const message = await this.general.answer({
+          turn,
           history,
           question,
           onDelta: (text) => emit({ type: CHAT_STREAM_EVENT.DELTA, text }),
@@ -82,7 +84,7 @@ export class ChatService {
       if (schema.degraded && schema.warnings.length) this.logger.warn(`Schema retrieval degraded: ${schema.warnings.join('; ')}`);
 
       const { content, toolCalls } = await this.agent.answer({
-        tenantId,
+        turn,
         datasource,
         schema,
         history,

@@ -27,7 +27,7 @@ export class ApiHarness {
     Object.assign(process.env, {
       DB_HOST: process.env.DB_HOST ?? '127.0.0.1', DB_USER: process.env.DB_USER ?? 'root', DB_PASSWORD: process.env.DB_PASSWORD ?? 'password',
       DB_NAME: this.database, AUTH_SECRET: 'x'.repeat(40), PASSWORD_ENCRYPTION_KEY: 'k'.repeat(32), CORS_ORIGIN: ORIGIN, APP_URL: ORIGIN,
-      ENGINE_URL: 'http://127.0.0.1:1', CHAT_DAILY_LIMIT: '2', OPENAI_API_KEY: '', SMTP_HOST: '',
+      ENGINE_URL: 'http://127.0.0.1:1', CHAT_DAILY_LIMIT: '2', OPENAI_API_KEY: '', LANGFUSE_PUBLIC_KEY: '', SMTP_HOST: '',
     });
     await this.sql(`DROP DATABASE IF EXISTS ${this.database}`, `CREATE DATABASE ${this.database}`);
     const { AppModule } = await import('../app.module');

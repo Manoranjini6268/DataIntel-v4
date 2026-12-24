@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Agent } from '@mastra/core/agent';
+import { TracedTurn, TracingService } from '../../tracing/tracing.service';
 import { agentModel, reasoningProviderOptions } from './model.constant';
 import type { HistoryMessage } from './datasource-agent.service';
 
@@ -14,19 +15,23 @@ export class GeneralChatService implements OnModuleInit {
   private agent?: Agent;
   private readonly model = agentModel();
 
-  onModuleInit(): void {
+  constructor(private readonly tracing: TracingService) {}
+
+  async onModuleInit(): Promise<void> {
     this.agent = new Agent({ id: 'dataintel-general-chat', name: 'General Chat', instructions: GENERAL_INSTRUCTIONS, model: this.model.model });
+    await this.tracing.watch(this.agent);
     this.logger.log(`General Chat ready on [${this.model.model}]`);
   }
 
   /** Streams the reply as it is written and returns all of it. */
-  async answer(input: { history: HistoryMessage[]; question: string; onDelta: (text: string) => void; abortSignal?: AbortSignal }): Promise<string> {
+  async answer(input: { turn: TracedTurn; history: HistoryMessage[]; question: string; onDelta: (text: string) => void; abortSignal?: AbortSignal }): Promise<string> {
     const providerOptions = reasoningProviderOptions(this.model.model, 'low');
     const stream = await (this.agent as Agent).stream(
       [...input.history, { role: 'user' as const, content: input.question }] as never,
       {
         ...(input.abortSignal ? { abortSignal: input.abortSignal } : {}),
         ...(providerOptions ? { providerOptions } : {}),
+        ...this.tracing.runOptions('General chat', input.turn),
       } as never,
     );
     const reader = (stream.textStream as ReadableStream<string>).getReader();
