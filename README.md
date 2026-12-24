@@ -46,6 +46,18 @@ docker compose up -d elasticsearch; python scripts/seed_demo_es.py
 
 The first creates a separate `dataintel_demo` MySQL database. The second creates a `sales-orders` index. Add them in the UI as `localhost:3306` / `dataintel_demo` and `localhost:9200`.
 
+### Sample workspace
+
+New accounts can open Brightcup, a made-up coffee equipment shop with a finished chat and a dashboard. Each person gets a private copy of the workspace; all of them read one sample database. To offer it, set `SAMPLE_DB_PASSWORD` in `dataintel-api/.env`, then run:
+
+```powershell
+cd dataintel-api; npm run sample:setup
+```
+
+This creates the `dataintel_sample` database and a MySQL login that can only read it. The login in `DB_USER` must be allowed to create databases, users and events. An hourly MySQL event moves the dates forward so the shop always looks current. Without `SAMPLE_DB_PASSWORD`, the sample is not offered.
+
+If the sample database is on localhost or a private network, the engine also needs `ENGINE_ALLOW_PRIVATE_HOSTS=true`.
+
 ## Tests
 
 ```powershell
