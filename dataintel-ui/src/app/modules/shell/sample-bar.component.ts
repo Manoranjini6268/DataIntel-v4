@@ -8,7 +8,7 @@ import { GettingStartedService } from '@core/getting-started.service';
 @Component({
   selector: 'app-sample-bar',
   template: `
-    <p><strong>Sample data</strong><span>Brightcup is a made-up shop.</span></p>
+    <p><strong>Sample data</strong> <span>Brightcup is a made-up shop.</span></p>
     <button type="button" class="press primary" [disabled]="busy()" (click)="leave()">Use my own data</button>
     <button type="button" class="press" [disabled]="busy()" (click)="remove()">Delete sample</button>
   `,
@@ -16,7 +16,7 @@ import { GettingStartedService } from '@core/getting-started.service';
     :host { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px 0 20px; background: var(--di-accent-soft); font-size: 13px; }
     p { flex: 1; min-width: 0; margin: 0; }
     strong { font-weight: 600; }
-    span { margin-left: 10px; }
+    span { margin-left: 6px; }
     button { flex: none; min-height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; font: inherit; color: var(--di-text); cursor: pointer; }
     button:hover { background: var(--di-hover); }
     .primary { font-weight: 500; color: var(--di-accent-text); }
