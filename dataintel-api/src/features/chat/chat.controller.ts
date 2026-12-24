@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Res } from '@nestjs/common';
 import { ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { TenantId } from '../../common/tenant/tenant';
+import { AuthContext, CurrentAuth } from '../../common/auth/auth-context';
 import { ChatService } from './chat.service';
 import { ChatPromptDto, RenameConversationDto } from './dtos/chat.dto';
 import { ChatStreamEvent } from './dtos/chat-stream.dto';
@@ -23,7 +23,7 @@ export class ChatController {
       '`delta` fragments of the answer, and `done` with the stored answer and its charts, tables and KPIs. ' +
       'A refusal before the first event is an ordinary JSON error; a failure after it is an `error` event.',
   })
-  async send(@TenantId() tenantId: number, @Body() body: ChatPromptDto, @Res() res: Response): Promise<void> {
+  async send(@CurrentAuth() auth: AuthContext, @Body() body: ChatPromptDto, @Res() res: Response): Promise<void> {
     let clientGone = false;
     const abort = new AbortController();
     const keepAlive = setInterval(() => {
@@ -51,7 +51,7 @@ export class ChatController {
     };
 
     try {
-      await this.chat.streamMessage(tenantId, body.message, emit, {
+      await this.chat.streamMessage(auth, body.message, emit, {
         conversationId: body.conversationId,
         datasourceId: body.datasourceId,
         signal: abort.signal,
@@ -66,22 +66,22 @@ export class ChatController {
   }
 
   @Get('conversations')
-  list(@TenantId() tenantId: number, @Query('datasourceId') datasourceId?: string) {
-    return this.chat.listConversations(tenantId, datasourceId ? Number(datasourceId) : undefined);
+  list(@CurrentAuth() auth: AuthContext, @Query('datasourceId') datasourceId?: string) {
+    return this.chat.listConversations(auth, datasourceId ? Number(datasourceId) : undefined);
   }
 
   @Get('conversations/:id/messages')
-  messages(@TenantId() tenantId: number, @Param('id', ParseIntPipe) id: number) {
-    return this.chat.getMessages(tenantId, id);
+  messages(@CurrentAuth() auth: AuthContext, @Param('id', ParseIntPipe) id: number) {
+    return this.chat.getMessages(auth, id);
   }
 
   @Patch('conversations/:id')
-  rename(@TenantId() tenantId: number, @Param('id', ParseIntPipe) id: number, @Body() body: RenameConversationDto) {
-    return this.chat.rename(tenantId, id, body.title);
+  rename(@CurrentAuth() auth: AuthContext, @Param('id', ParseIntPipe) id: number, @Body() body: RenameConversationDto) {
+    return this.chat.rename(auth, id, body.title);
   }
 
   @Delete('conversations/:id')
-  remove(@TenantId() tenantId: number, @Param('id', ParseIntPipe) id: number) {
-    return this.chat.remove(tenantId, id);
+  remove(@CurrentAuth() auth: AuthContext, @Param('id', ParseIntPipe) id: number) {
+    return this.chat.remove(auth, id);
   }
 }

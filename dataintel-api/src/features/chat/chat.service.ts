@@ -9,11 +9,18 @@ import { EngineError } from '../engine/engine.types';
 import { DatasourceAgentService, HistoryMessage } from './agent/datasource-agent.service';
 import { GeneralChatService } from './agent/general-chat.service';
 import { ChatMessageContent } from './agent/chat-agent-context';
+import { ChatUsageService } from './chat-usage.service';
 import { CHAT_STREAM_EVENT, ChatStreamEmitter } from './dtos/chat-stream.dto';
 
 /** Earlier messages a turn sees: enough for follow-ups, short enough to stay cheap. */
 const HISTORY_MESSAGES = 12;
 const TITLE_LENGTH = 60;
+
+/** Whose conversations: they are private to one user of one workspace. */
+export interface ChatOwner {
+  tenantId: number;
+  userId: number;
+}
 
 @Injectable()
 export class ChatService {
@@ -26,6 +33,7 @@ export class ChatService {
     private readonly engine: EngineClient,
     private readonly agent: DatasourceAgentService,
     private readonly general: GeneralChatService,
+    private readonly usage: ChatUsageService,
   ) {}
 
   /**
@@ -34,16 +42,18 @@ export class ChatService {
    * still gets an ordinary JSON error; anything after that arrives as an `error` event.
    */
   async streamMessage(
-    tenantId: number,
+    owner: ChatOwner,
     question: string,
     emit: ChatStreamEmitter,
     options: { conversationId?: number; datasourceId?: number | null; signal?: AbortSignal },
   ): Promise<void> {
+    const { tenantId } = owner;
     this.agent.assertAvailable();
-    const conversation = await this.conversationFor(tenantId, options.conversationId, options.datasourceId, question);
+    const conversation = await this.conversationFor(owner, options.conversationId, options.datasourceId, question);
     const datasourceId = conversation.datasourceId;
     const datasource = datasourceId ? await this.datasources.get(tenantId, datasourceId) : null;
 
+    await this.usage.take(owner.userId);
     const history = await this.history(conversation.id);
     await this.messages.save(
       this.messages.create({ conversationId: conversation.id, role: ChatMessageRole.USER, content: { message: question, datasourceId } }),
@@ -108,15 +118,15 @@ export class ChatService {
   }
 
   private async conversationFor(
-    tenantId: number,
+    owner: ChatOwner,
     conversationId: number | undefined,
     datasourceId: number | null | undefined,
     question: string,
   ): Promise<ChatConversation> {
     // A datasource that is named must be the tenant's; null switches to General Chat.
-    if (datasourceId) await this.datasources.get(tenantId, datasourceId);
+    if (datasourceId) await this.datasources.get(owner.tenantId, datasourceId);
     if (conversationId) {
-      const conversation = await this.getConversation(tenantId, conversationId);
+      const conversation = await this.getConversation(owner, conversationId);
       if (datasourceId !== undefined && datasourceId !== conversation.datasourceId) {
         await this.conversations.update({ id: conversation.id }, { datasourceId });
         conversation.datasourceId = datasourceId;
@@ -124,7 +134,7 @@ export class ChatService {
       return conversation;
     }
     return this.conversations.save(
-      this.conversations.create({ tenantId, datasourceId: datasourceId ?? null, title: titleFrom(question) }),
+      this.conversations.create({ ...ownedBy(owner), datasourceId: datasourceId ?? null, title: titleFrom(question) }),
     );
   }
 
@@ -145,9 +155,9 @@ export class ChatService {
     });
   }
 
-  async listConversations(tenantId: number, datasourceId?: number) {
+  async listConversations(owner: ChatOwner, datasourceId?: number) {
     const rows = await this.conversations.find({
-      where: { tenantId, ...(datasourceId ? { datasourceId } : {}) },
+      where: { ...ownedBy(owner), ...(datasourceId ? { datasourceId } : {}) },
       relations: { datasource: true },
       order: { updatedAt: 'DESC' },
       take: 100,
@@ -162,14 +172,14 @@ export class ChatService {
     }));
   }
 
-  async getConversation(tenantId: number, id: number): Promise<ChatConversation> {
-    const conversation = await this.conversations.findOne({ where: { id, tenantId } });
+  async getConversation(owner: ChatOwner, id: number): Promise<ChatConversation> {
+    const conversation = await this.conversations.findOne({ where: { id, ...ownedBy(owner) } });
     if (!conversation) throw new NotFoundException({ code: 'ERR_NF_CONVERSATION', message: 'Conversation not found' });
     return conversation;
   }
 
-  async getMessages(tenantId: number, id: number) {
-    const conversation = await this.getConversation(tenantId, id);
+  async getMessages(owner: ChatOwner, id: number) {
+    const conversation = await this.getConversation(owner, id);
     const messages = await this.messages.find({ where: { conversationId: id }, order: { createdAt: 'ASC', id: 'ASC' } });
     return {
       conversation: { id: conversation.id, title: conversation.title, datasourceId: conversation.datasourceId },
@@ -183,18 +193,21 @@ export class ChatService {
     };
   }
 
-  async rename(tenantId: number, id: number, title: string) {
-    await this.getConversation(tenantId, id);
-    await this.conversations.update({ id, tenantId }, { title });
+  async rename(owner: ChatOwner, id: number, title: string) {
+    await this.getConversation(owner, id);
+    await this.conversations.update({ id, ...ownedBy(owner) }, { title });
     return { id, title };
   }
 
-  async remove(tenantId: number, id: number) {
-    await this.getConversation(tenantId, id);
-    await this.conversations.delete({ id, tenantId });
+  async remove(owner: ChatOwner, id: number) {
+    await this.getConversation(owner, id);
+    await this.conversations.delete({ id, ...ownedBy(owner) });
     return { deleted: true };
   }
 }
+
+/** Only the two owner columns: callers pass a wider session object. */
+const ownedBy = ({ tenantId, userId }: ChatOwner) => ({ tenantId, userId });
 
 function titleFrom(question: string): string {
   const flat = question.replace(/\s+/g, ' ').trim();

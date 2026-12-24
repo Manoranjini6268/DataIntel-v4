@@ -6,12 +6,13 @@ import { DatasourceModule } from '../datasource/datasource.module';
 import { ChatController } from './chat.controller';
 import { GeneralChatService } from './agent/general-chat.service';
 import { ChatService } from './chat.service';
+import { ChatUsageService } from './chat-usage.service';
 import { DatasourceAgentService } from './agent/datasource-agent.service';
 import { ChartCompilerService } from './agent/chart-compiler.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ChatConversation, ChatMessage]), DatasourceModule],
   controllers: [ChatController],
-  providers: [ChatService, DatasourceAgentService, GeneralChatService, ChartCompilerService],
+  providers: [ChatService, ChatUsageService, DatasourceAgentService, GeneralChatService, ChartCompilerService],
 })
 export class ChatModule {}

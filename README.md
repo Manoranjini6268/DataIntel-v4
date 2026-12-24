@@ -56,6 +56,19 @@ cd dataintel-api; npx jest
 cd dataintel-python-engine; .venv\Scripts\python -m pytest src/tests
 ```
 
-## Tenancy
+## Accounts and workspaces
 
-Datasources and conversations carry a `tenant_id`, and a default tenant (id 1) is seeded. `dataintel-api/src/common/tenant/tenant.ts` is the only place that decides a request's tenant. Replace its middleware with a JWT guard to add auth.
+Every API route needs a session unless it is marked `@Public()`; `dataintel-api/src/common/auth/session.guard.ts` decides who a request acts as. Sessions are rows in the database behind an httpOnly cookie, so any of them can be ended at once.
+
+- A **workspace** is a `tenant` row. Registering creates one, except the first account, which takes over the seeded workspace (id 1) and everything in it.
+- Datasources and dashboards are shared in a workspace. **Conversations are private** to the user who started them.
+- Owners and admins manage datasources; members use them.
+- Without `SMTP_HOST`, emails are written to `dataintel-api/.outbox/` instead of being sent.
+
+Existing installs need two new settings: `AUTH_SECRET` in the API `.env`, and `ENGINE_ALLOW_PRIVATE_HOSTS=true` in the engine `.env` if your datasources are on localhost or a private network.
+
+The account flows have integration tests that need MySQL. They create and drop their own `dataintel_v4_test` database:
+
+```powershell
+cd dataintel-api; npm run test:int
+```

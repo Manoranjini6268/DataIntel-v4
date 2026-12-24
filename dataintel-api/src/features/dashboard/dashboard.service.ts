@@ -6,6 +6,7 @@ import { DashboardChart } from '../../models/entities/dashboard-chart.entity';
 import { ChatMessage, ChatMessageRole } from '../../models/entities/chat-message.entity';
 import { ChatConversation } from '../../models/entities/chat-conversation.entity';
 import { ChartCompilerService, humanize } from '../chat/agent/chart-compiler.service';
+import type { ChatOwner } from '../chat/chat.service';
 import type { ChartSpec } from '../chat/agent/chat-agent-context';
 import type { ResultColumn } from '../engine/engine.types';
 import { GRID_COLUMNS } from './dtos/dashboard.dto';
@@ -92,10 +93,10 @@ export class DashboardService {
    * Pins one chart of a stored answer. The dashboard is created first when the caller
    * names none and the tenant has none yet ("My dashboard").
    */
-  async pin(tenantId: number, dashboardId: number | 'default', messageId: number, chartIndex: number, title?: string): Promise<ChartView> {
+  async pin({ tenantId, userId }: ChatOwner, dashboardId: number | 'default', messageId: number, chartIndex: number, title?: string): Promise<ChartView> {
     const dashboard = dashboardId === 'default' ? await this.defaultDashboard(tenantId) : await this.find(tenantId, dashboardId);
     const message = await this.messages.findOne({ where: { id: messageId } });
-    const conversation = message && (await this.conversations.findOne({ where: { id: message.conversationId, tenantId } }));
+    const conversation = message && (await this.conversations.findOne({ where: { id: message.conversationId, tenantId, userId } }));
     if (!message || !conversation || message.role !== ChatMessageRole.ASSISTANT) {
       throw new NotFoundException({ code: 'ERR_NF_MESSAGE', message: 'That answer was not found.' });
     }
@@ -148,8 +149,8 @@ export class DashboardService {
   }
 
   /** Which charts of a conversation's answers are pinned, and where. */
-  async pinsForConversation(tenantId: number, conversationId: number) {
-    const conversation = await this.conversations.findOne({ where: { id: conversationId, tenantId } });
+  async pinsForConversation({ tenantId, userId }: ChatOwner, conversationId: number) {
+    const conversation = await this.conversations.findOne({ where: { id: conversationId, tenantId, userId } });
     if (!conversation) return [];
     const messageIds = (await this.messages.find({ where: { conversationId }, select: { id: true } })).map((m) => m.id);
     if (!messageIds.length) return [];

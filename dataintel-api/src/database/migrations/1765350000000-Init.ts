@@ -11,7 +11,7 @@ export class Init1765350000000 implements MigrationInterface {
         \`created_at\` timestamp(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
         PRIMARY KEY (\`id\`)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
-    // The default tenant every request belongs to until auth exists (common/tenant).
+    // The default tenant every request belongs to until accounts exist.
     await queryRunner.query("INSERT INTO `tenant` (`id`, `name`) VALUES (1, 'Default')");
     await queryRunner.query(`
       CREATE TABLE \`datasource\` (

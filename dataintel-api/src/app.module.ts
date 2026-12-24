@@ -1,4 +1,4 @@
-import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Tenant } from './models/entities/tenant.entity';
@@ -17,7 +17,13 @@ import { DatasourceModule } from './features/datasource/datasource.module';
 import { ChatModule } from './features/chat/chat.module';
 import { HealthController } from './health.controller';
 import { EngineModule } from './features/engine/engine.module';
-import { TenantMiddleware } from './common/tenant/tenant';
+import { AuthModule } from './features/auth/auth.module';
+import { Accounts1766570000000 } from './database/migrations/1766570000000-Accounts';
+import { User } from './models/entities/user.entity';
+import { WorkspaceMember } from './models/entities/workspace-member.entity';
+import { AuthSession } from './models/entities/auth-session.entity';
+import { AuthChallenge } from './models/entities/auth-challenge.entity';
+import { AuditEvent } from './models/entities/audit-event.entity';
 
 @Module({
   imports: [
@@ -30,15 +36,16 @@ import { TenantMiddleware } from './common/tenant/tenant';
         username: process.env.DB_USER ?? 'root',
         password: process.env.DB_PASSWORD ?? '',
         database: process.env.DB_NAME ?? 'dataintel_v4',
-        entities: [Tenant, Datasource, ChatConversation, ChatMessage, Dashboard, DashboardChart],
+        entities: [Tenant, Datasource, ChatConversation, ChatMessage, Dashboard, DashboardChart, User, WorkspaceMember, AuthSession, AuthChallenge, AuditEvent],
         // Schema changes go through migrations, never synchronize: a column renamed in an
         // entity would otherwise drop the data behind it.
-        migrations: [Init1765350000000, Dashboards1765360000000, DashboardChartSize1765370000000, DashboardChartPlacement1765380000000, GeneralChat1765390000000],
+        migrations: [Init1765350000000, Dashboards1765360000000, DashboardChartSize1765370000000, DashboardChartPlacement1765380000000, GeneralChat1765390000000, Accounts1766570000000],
         migrationsRun: true,
         synchronize: false,
         timezone: 'Z',
       }),
     }),
+    AuthModule,
     EngineModule,
     DatasourceModule,
     ChatModule,
@@ -46,9 +53,4 @@ import { TenantMiddleware } from './common/tenant/tenant';
   ],
   controllers: [HealthController],
 })
-export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer): void {
-    // Every route acts for a tenant; see common/tenant for where auth will plug in.
-    consumer.apply(TenantMiddleware).forRoutes({ path: '{*path}', method: RequestMethod.ALL });
-  }
-}
+export class AppModule {}

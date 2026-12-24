@@ -5,8 +5,8 @@ import { ChatMessage } from './chat-message.entity';
 /**
  * A chat thread. With a datasource its questions go to the Datasource Agent; without
  * one it is General Chat. The datasource can change between turns: this holds the one
- * chosen last, and each message records the one it was asked with. Its messages belong
- * to the tenant through it.
+ * chosen last, and each message records the one it was asked with. It is private to the
+ * user who started it, and its messages belong to them through it.
  */
 @Entity('chat_conversation')
 @Index('idx_chat_conversation_tenant_updated', ['tenantId', 'updatedAt'])
@@ -16,6 +16,10 @@ export class ChatConversation {
 
   @Column({ name: 'tenant_id', type: 'int' })
   tenantId: number;
+
+  /** Null only for conversations from before accounts, until the first account claims them. */
+  @Column({ name: 'user_id', type: 'int', nullable: true })
+  userId: number | null;
 
   @Column({ name: 'datasource_id', type: 'int', nullable: true })
   datasourceId: number | null;
