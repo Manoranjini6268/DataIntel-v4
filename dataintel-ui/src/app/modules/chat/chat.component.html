@@ -32,7 +32,7 @@
                 @if (m.content.message) {
                   <div class="text">
                     @if (m.content.error) { <lucide-icon name="circle-alert" [size]="15" /> }
-                    <ng-template #inline let-text>@for (seg of text | emphasis; track $index) { @if (seg.code) { <code>{{ seg.text }}</code> } @else if (seg.strong) { <strong>{{ seg.text }}</strong> } @else { {{ seg.text }} } }</ng-template>
+                    <ng-template #inline let-text>@for (seg of text | emphasis; track $index) { @if (seg.code) { <code>{{ seg.text }}</code> } @else if (seg.strong) { <strong>{{ seg.text }}</strong> } @else {<span>{{ seg.text }}</span>} }</ng-template>
                     @for (b of textBlocks(m.content.message); track $index) {
                       @switch (b.kind) {
                         @case ('code') {
