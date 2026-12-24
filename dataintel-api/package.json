@@ -10,7 +10,7 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
     "test": "jest",
-    "test:int": "jest --testRegex \\.int-spec\\.ts$ --runInBand --forceExit",
+    "test:int": "jest --testRegex \\.int-spec\\.ts$ --maxWorkers=2 --forceExit",
     "type-check": "tsc --noEmit",
     "seed:demo": "node -r ts-node/register -r tsconfig-paths/register scripts/seed-demo-data.ts"
   },

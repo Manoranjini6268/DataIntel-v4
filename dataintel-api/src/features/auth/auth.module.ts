@@ -21,6 +21,6 @@ import { SessionService } from './session.service';
   imports: [TypeOrmModule.forFeature([User, WorkspaceMember, AuthSession, AuthChallenge, AuditEvent]), MailModule],
   controllers: [AuthController],
   providers: [AuthService, ChallengeService, SessionService, AuditService, RateLimiter, { provide: APP_GUARD, useClass: SessionGuard }],
-  exports: [AuditService],
+  exports: [AuditService, AuthService, SessionService, RateLimiter],
 })
 export class AuthModule {}

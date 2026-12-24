@@ -64,6 +64,16 @@ export class SessionService {
     return { sessionId: session.id, userId: session.userId, tenantId: session.tenantId, role: member.role };
   }
 
+  /** The workspace the user last worked in, on any browser. */
+  async lastTenant(userId: number): Promise<number | undefined> {
+    return (await this.sessions.findOne({ where: { userId }, order: { lastSeenAt: 'DESC', id: 'DESC' } }))?.tenantId;
+  }
+
+  /** Points this browser at another workspace. The caller has checked the user is in it. */
+  async moveTo(id: number, tenantId: number): Promise<void> {
+    await this.sessions.update({ id }, { tenantId });
+  }
+
   async list(userId: number, currentId: number) {
     const rows = await this.sessions.find({ where: { userId, revokedAt: IsNull(), expiresAt: MoreThan(new Date()) }, order: { lastSeenAt: 'DESC' } });
     return rows.map((s) => ({ id: s.id, device: describeDevice(s.userAgent), ip: s.ip, lastSeenAt: s.lastSeenAt, current: s.id === currentId }));

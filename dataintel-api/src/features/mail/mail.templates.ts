@@ -155,3 +155,24 @@ export const passwordChangedMail = (): MailContent =>
     action: { label: 'Reset password', url: `${appUrl()}/forgot-password` },
     footnote: SECURE_ACCOUNT,
   });
+
+/** Names in an email to a stranger: short, and with nothing a mail client would turn into a link. */
+export function plainName(value: string): string {
+  const flat = value.replace(/[\s\p{C}]+/gu, ' ').replace(/[./:@\\]+(?=\S)/g, ' ').trim();
+  return flat.length > 60 ? `${flat.slice(0, 59)}…` : flat || 'Someone';
+}
+
+export const inviteMail = (i: { inviter: string; inviterEmail: string; workspace: string; role: string; token: string; days: number }): MailContent => {
+  const [inviter, workspace] = [plainName(i.inviter), plainName(i.workspace)];
+  return render({
+    kind: 'invite',
+    subject: `${inviter} invited you to ${workspace} on ${brandName()}`,
+    preview: 'Join to ask questions of your team’s data.',
+    heading: `Join ${workspace}`,
+    paragraphs: [`${inviter} invited you to work together in ${brandName()}, where your team asks questions of its data in plain English and sees the query behind every answer.`],
+    facts: [['Invited by', i.inviterEmail], ['Your role', i.role === 'ADMIN' ? 'Admin' : 'Member']],
+    // After the #, so the token is never sent to a server as part of an address.
+    action: { label: 'Accept invitation', url: `${appUrl()}/invite#${i.token}` },
+    footnote: `This link is only for you and works once. It expires in ${i.days} days. If you do not know ${inviter}, you can ignore this email.`,
+  });
+};

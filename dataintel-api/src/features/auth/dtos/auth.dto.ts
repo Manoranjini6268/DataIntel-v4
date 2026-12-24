@@ -12,7 +12,7 @@ export class EmailDto {
 }
 
 /** Length over composition rules, as NIST advises; the cap bounds the hashing work. */
-const PASSWORD_MESSAGE = 'Use a password of 10 to 128 characters.';
+export const PASSWORD_MESSAGE = 'Use a password of 10 to 128 characters.';
 
 export class RegisterDto extends EmailDto {
   @Trim()

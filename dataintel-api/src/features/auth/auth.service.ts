@@ -125,13 +125,16 @@ export class AuthService {
   }
 
   async me(auth: Pick<AuthContext, 'userId' | 'tenantId'>) {
-    const member = await this.members.findOneOrFail({ where: { userId: auth.userId, tenantId: auth.tenantId }, relations: { user: true, tenant: true } });
+    const memberships = await this.members.find({ where: { userId: auth.userId }, relations: { user: true, tenant: true }, order: { id: 'ASC' } });
+    const member = memberships.find((m) => m.tenantId === auth.tenantId);
+    if (!member) throw new UnauthorizedException({ code: 'ERR_UNAUTHENTICATED', message: 'Log in to continue.' });
     return {
       id: member.userId,
       name: member.user!.name,
       email: member.user!.email,
       role: member.role,
       workspace: { id: member.tenantId, name: member.tenant!.name },
+      workspaces: memberships.map((m) => ({ id: m.tenantId, name: m.tenant!.name })),
     };
   }
 
@@ -182,9 +185,19 @@ export class AuthService {
       });
   }
 
-  private async signIn(req: Request, res: Response, user: Pick<User, 'id' | 'email'>, action: string) {
-    const member = await this.members.findOne({ where: { userId: user.id }, order: { id: 'ASC' } });
-    if (!member) throw new UnauthorizedException({ code: 'ERR_NO_WORKSPACE', message: 'Your account is not in any workspace.' });
+  /** For someone who joined by invitation and has since left: they keep their account, so they get a workspace of their own. */
+  private ownWorkspace(user: Pick<User, 'id' | 'name'>): Promise<WorkspaceMember> {
+    return this.db.transaction(async (manager) => {
+      const tenant = await manager.save(manager.create(Tenant, { name: `${user.name.split(/\s+/)[0]}'s workspace`.slice(0, 120) }));
+      return manager.save(manager.create(WorkspaceMember, { tenantId: tenant.id, userId: user.id, role: WorkspaceRole.OWNER, createdAt: new Date() }));
+    });
+  }
+
+  /** Starts a session in the workspace the user last used, or another of theirs. */
+  async signIn(req: Request, res: Response, user: Pick<User, 'id' | 'email' | 'name'>, action: string) {
+    const memberships = await this.members.find({ where: { userId: user.id }, order: { id: 'ASC' } });
+    const last = await this.sessions.lastTenant(user.id);
+    const member = memberships.find((m) => m.tenantId === last) ?? memberships[0] ?? (await this.ownWorkspace(user));
     const { newDevice } = await this.sessions.start(req, res, user.id, member.tenantId);
     await this.audit.record(action, { tenantId: member.tenantId, userId: user.id, ip: req.ip });
     if (newDevice) this.mail.sendInBackground(user.email, newDeviceMail(describeDevice(req.headers['user-agent'] ?? ''), req.ip ?? '', new Date()));
