@@ -221,7 +221,7 @@ function streamError(err: unknown, aborted?: boolean): { code: string; message: 
       code: `ERR_ENGINE_${err.body.code}`,
       message:
         err.body.code === 'ENGINE_UNREACHABLE'
-          ? 'The query engine is not running, so the datasource could not be read. Start dataintel-python-engine and try again.'
+          ? 'DataIntel could not reach the service that runs queries, so your data was not read. Try again in a minute.'
           : `The datasource could not be read: ${err.body.message}`,
     };
   }
