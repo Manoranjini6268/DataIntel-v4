@@ -76,6 +76,8 @@ Users, workspaces and conversations appear as ids, such as `user-42`, under the 
 
 ## Tests
 
+GitHub runs these, the integration tests and the UI build on every pull request (`.github/workflows/checks.yml`).
+
 ```powershell
 cd dataintel-api; npx jest
 ```
