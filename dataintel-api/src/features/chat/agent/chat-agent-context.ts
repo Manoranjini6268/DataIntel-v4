@@ -19,11 +19,15 @@ export interface ChatToolCall {
   truncated?: boolean;
 }
 
+/** What a percentage counts to: 1 (0.127) or 100 (12.7). */
+export type PercentUnit = 'fraction' | 'percent';
+
 export interface ChatTableColumn {
   field: string;
   header: string;
   /** What the column holds, as a Flint semantic type (Price, Count, YearMonth…). */
   semanticType?: string;
+  unit?: PercentUnit;
 }
 
 export interface ChatTable {
@@ -43,6 +47,7 @@ export interface ChatKpi {
   label: string;
   value: unknown;
   semanticType?: string;
+  unit?: PercentUnit;
 }
 
 /** What a chart was drawn from: enough to draw it again from fresh rows (a pinned chart). */
@@ -126,6 +131,8 @@ export interface TurnContext {
   results: Map<string, StoredResult>;
   toolCalls: ChatToolCall[];
   queryCount: number;
+  /** Column values the agent has looked up, to tell a checked filter from a guessed one. */
+  seenValues?: Set<string>;
   onToolCallEvent?: (event: ToolCallEvent) => void;
 }
 
