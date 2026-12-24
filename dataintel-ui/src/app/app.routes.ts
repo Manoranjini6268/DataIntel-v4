@@ -14,6 +14,7 @@ export const routes: Routes = [
     canActivate: [signedInGuard],
     title: 'DataIntel',
     children: [
+      { path: 'welcome', loadComponent: () => import('./modules/welcome/welcome.component').then((m) => m.WelcomeComponent), title: 'Welcome · DataIntel' },
       { path: 'datasources', loadComponent: () => import('./modules/datasources/datasources.component').then((m) => m.DatasourcesComponent) },
       // One route for the chat page, with the conversation as a componentless child: moving
       // from /chat to /chat/:id (as a new conversation's first answer streams) keeps the same

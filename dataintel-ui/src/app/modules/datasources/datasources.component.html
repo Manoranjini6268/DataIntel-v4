@@ -22,7 +22,7 @@
         <li>
           <div class="about">
             <h2>{{ ds.name }}</h2>
-            <p class="muted">{{ ds.type === 'MYSQL' ? 'MySQL' : 'Elasticsearch' }} at {{ ds.host }}:{{ ds.port }}@if (ds.databaseName && ds.databaseName !== '*') {, {{ ds.databaseName }}}</p>
+            <p class="muted">@if (inSample()) { Made-up shop data, read only } @else {{{ ds.type === 'MYSQL' ? 'MySQL' : 'Elasticsearch' }} at {{ ds.host }}:{{ ds.port }}@if (ds.databaseName && ds.databaseName !== '*') {, {{ ds.databaseName }}}}</p>
             @if (ds.status === 'FAILED' && ds.lastError) { <p class="error-text">{{ ds.lastError }}</p> }
           </div>
           <div class="state">
@@ -73,6 +73,13 @@
           [placeholder]="editing ? 'Unchanged' : ''" autocomplete="new-password" styleClass="w-full" inputStyleClass="w-full" />
       </label>
     </div>
+    @if (form.type === 'MYSQL' && !editing) {
+      <details class="reader">
+        <summary>Need a read-only login? Run this on your server</summary>
+        <pre>{{ readerSql() }}</pre>
+        <p-button label="Copy SQL" size="small" severity="secondary" [text]="true" (onClick)="copyReaderSql()" />
+      </details>
+    }
     <label class="switch"><p-toggleswitch [(ngModel)]="form.useSsl" name="useSsl" /> Use SSL / HTTPS</label>
 
     @if (formTest(); as result) {

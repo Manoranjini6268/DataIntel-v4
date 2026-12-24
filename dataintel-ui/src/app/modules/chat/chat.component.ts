@@ -1,7 +1,7 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { Subscription, filter, startWith } from 'rxjs';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -23,6 +23,7 @@ import { formatHeadline, formatValue, isNumericColumn } from '@core/format';
 import { ChartPin, ChatChart, ChatMessage, ChatTable, ChatToolCall, Datasource, Manifest } from '@core/models';
 import { messageOf } from '../datasources/datasources.component';
 import { MarkdownBlock, markdownBlocks } from '@core/markdown-blocks';
+import { SetupProgressComponent } from '../welcome/setup-progress.component';
 import { AnswerProofComponent } from './answer-proof.component';
 import { ChatChartComponent } from './chat-chart/chat-chart.component';
 
@@ -47,7 +48,7 @@ const STARTERS: Record<string, string[]> = {
 };
 
 /** The source last asked, so a new chat starts where the user works. */
-const SOURCE_KEY = 'di-source';
+const SOURCE_KEY = 'di-source-';
 const MAX_CONTENTS = 5;
 
 /** A chart, or a table, as drawn in an answer: a chart carries its rows' table for the toggle. */
@@ -61,7 +62,7 @@ interface AnswerBlock {
 
 @Component({
   selector: 'app-chat',
-  imports: [AutofocusDirective, RouterLink, NgTemplateOutlet, FormsModule, ButtonModule, SelectModule, MenuModule, DialogModule, InputTextModule, LucideAngularModule, EmphasisPipe, ChatChartComponent, AnswerProofComponent],
+  imports: [AutofocusDirective, NgTemplateOutlet, FormsModule, ButtonModule, SelectModule, MenuModule, DialogModule, InputTextModule, LucideAngularModule, EmphasisPipe, ChatChartComponent, AnswerProofComponent, SetupProgressComponent],
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss',
 })
@@ -72,7 +73,8 @@ export class ChatComponent implements OnInit, OnDestroy {
   readonly router = inject(Router);
   private readonly toast = inject(MessageService);
   private readonly store = inject(ConversationStore);
-  readonly canManage = inject(AuthService).canManageData;
+  private readonly auth = inject(AuthService);
+  readonly canManage = this.auth.canManageData;
 
   private readonly dashboardApi = inject(DashboardService);
 
@@ -180,10 +182,14 @@ export class ChatComponent implements OnInit, OnDestroy {
   /** A linked datasource, else the last one used, else the first connected; General Chat when there is none. */
   private pickSource(): void {
     const linked = this.route.snapshot.queryParamMap.get('datasourceId');
-    const wanted = linked ?? localStorage.getItem(SOURCE_KEY);
+    const wanted = linked ?? localStorage.getItem(this.sourceKey());
     if (wanted === String(GENERAL_CHAT)) return this.selectedDatasourceId.set(null);
     const connected = this.connected();
     this.selectedDatasourceId.set((connected.find((d) => String(d.id) === wanted) ?? connected[0])?.id ?? null);
+  }
+
+  private sourceKey(): string {
+    return SOURCE_KEY + this.auth.user()?.workspace.id;
   }
 
   private reset(): void {
@@ -392,7 +398,7 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   setMode(value: number | null): void {
     this.selectedDatasourceId.set(value ? value : null);
-    localStorage.setItem(SOURCE_KEY, String(value ?? GENERAL_CHAT));
+    localStorage.setItem(this.sourceKey(), String(value ?? GENERAL_CHAT));
   }
 
   textBlocks(text: string): MarkdownBlock[] {

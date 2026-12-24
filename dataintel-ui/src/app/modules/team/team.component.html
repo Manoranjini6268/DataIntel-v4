@@ -13,7 +13,7 @@
           @if (canManage()) { <p-button label="Rename" size="small" severity="secondary" [text]="true" ariaLabel="Rename the workspace" (onClick)="renaming.set(user()!.workspace.name)" /> }
         </div>
       }
-      <p class="muted">Everyone here shares the datasources and dashboards. Chats stay private.</p>
+      <p class="muted">{{ user()?.workspace?.sample ? 'Only you can see this sample. Invite people from your own workspace.' : 'Everyone here shares the datasources and dashboards. Chats stay private.' }}</p>
     </header>
 
     @if (canManage()) {

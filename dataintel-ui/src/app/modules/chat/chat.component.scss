@@ -104,7 +104,6 @@ textarea::placeholder { color: var(--di-faint); }
 .contents { max-width: 760px; margin: 14px auto 0; padding: 0 14px; width: 100%; font-size: 13px; line-height: 1.6; color: var(--di-muted); }
 .contents strong { font-weight: 500; color: var(--di-text); }
 .connect { padding: 14px 14px 0; color: var(--di-muted); }
-.connect a { color: var(--di-accent-text); font-weight: 500; }
 
 .new-board { display: flex; flex-direction: column; gap: 14px; }
 .new-board input { width: 100%; }

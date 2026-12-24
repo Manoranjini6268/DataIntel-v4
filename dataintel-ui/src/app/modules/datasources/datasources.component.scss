@@ -53,3 +53,8 @@ td { padding: 6px 12px 6px 20px; vertical-align: top; }
   .state { flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
   .actions { justify-content: flex-start; flex-wrap: wrap; }
 }
+
+.form .reader { border: 0; padding: 0; }
+.form .reader summary { padding: 0; }
+.reader summary { width: fit-content; font-size: 13px; color: var(--di-accent-text); cursor: pointer; }
+.reader pre { margin: 10px 0 6px; padding: 12px; border-radius: 6px; background: var(--di-hover); font: 12px/1.6 var(--di-mono); white-space: pre-wrap; overflow-wrap: anywhere; }

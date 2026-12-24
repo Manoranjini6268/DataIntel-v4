@@ -3,14 +3,21 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { Observable, catchError, firstValueFrom, map, of, tap, throwError } from 'rxjs';
 
+export interface Workspace {
+  id: number;
+  name: string;
+  /** The made-up shop to try things on. It cannot be changed or shared. */
+  sample: boolean;
+}
+
 export interface CurrentUser {
   id: number;
   name: string;
   email: string;
   role: 'OWNER' | 'ADMIN' | 'MEMBER';
-  workspace: { id: number; name: string };
+  workspace: Workspace;
   /** Every workspace the user is in, this one included. */
-  workspaces: { id: number; name: string }[];
+  workspaces: Workspace[];
 }
 
 export interface Challenge {
@@ -35,7 +42,8 @@ export class AuthService {
   /** Undefined until the first check, null when signed out. */
   private readonly state = signal<CurrentUser | null | undefined>(undefined);
   readonly user = computed(() => this.state() ?? null);
-  readonly canManageData = computed(() => ['OWNER', 'ADMIN'].includes(this.user()?.role ?? ''));
+  readonly inSample = computed(() => !!this.user()?.workspace.sample);
+  readonly canManageData = computed(() => !this.inSample() && ['OWNER', 'ADMIN'].includes(this.user()?.role ?? ''));
 
   /** The signed-in user, asking the API only the first time. */
   load(): Observable<CurrentUser | null> {

@@ -16,6 +16,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Circle,
   CircleAlert,
   CircleCheckBig,
   Code2,
@@ -96,7 +97,7 @@ export const appConfig: ApplicationConfig = {
     providePrimeNG({ theme: { preset: DataIntelPreset, options: { darkModeSelector: '[data-theme="dark"]' } } }),
     importProvidersFrom(
       LucideAngularModule.pick({
-        ArrowUp, ArrowLeft, ArrowRight, LayoutDashboard, Pin, PinOff, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheckBig, Code2, Copy, Database, Ellipsis,
+        ArrowUp, ArrowLeft, ArrowRight, LayoutDashboard, Pin, PinOff, Check, ChevronDown, ChevronRight, Circle, CircleAlert, CircleCheckBig, Code2, Copy, Database, Ellipsis,
         LoaderCircle, Mail, MessageSquare, Pencil, Plus, RefreshCw, Sparkles, Square, Table2, ChartColumn, Trash2, Users, PanelLeft, Menu, SquarePen, ChevronsUpDown, LogOut, Sun, Moon, Monitor, UserRound, Search, X,
       }),
     ),

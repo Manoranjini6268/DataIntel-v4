@@ -175,12 +175,10 @@
             @if (c.more) { <span>and {{ c.more }} more.</span> }
           </p>
         }
-        @if (datasourcesLoaded() && !datasources().length) {
-          <p class="connect">
-            @if (canManage()) { <a routerLink="/datasources">Connect a datasource</a> to ask about your own data. }
-            @else { Ask a workspace admin to connect a datasource, then you can ask about your own data. }
-          </p>
+        @if (datasourcesLoaded() && !datasources().length && !canManage()) {
+          <p class="connect">Ask a workspace admin to connect a datasource, then you can ask about your own data.</p>
         }
+        <app-setup-progress />
       }
     </footer>
 </section>

@@ -93,7 +93,7 @@ export class AuthComponent {
       if (this.password.length < PASSWORD_MIN) return this.error.set(`Use a password of at least ${PASSWORD_MIN} characters.`);
       return this.run(this.auth.resetPassword(pending.challengeId, this.code(), this.password), () => this.enter(), true);
     }
-    this.run(this.auth.verify(pending.challengeId, this.code()), () => this.enter(), true);
+    this.run(this.auth.verify(pending.challengeId, this.code()), () => this.enter(pending.purpose === 'register' ? '/welcome' : '/chat'), true);
   }
 
   /** Typing the last digit submits, except for a reset, which still needs the new password. */
@@ -141,11 +141,11 @@ export class AuthComponent {
     });
   }
 
-  private enter(): void {
+  private enter(home = '/chat'): void {
     this.remember(null);
     const next = this.route.snapshot.queryParamMap.get('next');
     // Only a path inside the app, never another site.
-    void this.router.navigateByUrl(next?.startsWith('/') && !next.startsWith('//') ? next : '/chat');
+    void this.router.navigateByUrl(next?.startsWith('/') && !next.startsWith('//') ? next : home);
   }
 
   private remember(pending: Pending | null): void {

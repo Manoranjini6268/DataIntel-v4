@@ -9,6 +9,7 @@ import { AuthService } from '@core/auth.service';
 import { ConversationStore } from '@core/conversation.store';
 import { ThemeService } from '@core/theme.service';
 import { CommandMenuComponent } from './modules/shell/command-menu.component';
+import { SampleBarComponent } from './modules/shell/sample-bar.component';
 import { SidebarComponent } from './modules/shell/sidebar.component';
 
 const SLIM_KEY = 'di-sidebar-slim';
@@ -17,7 +18,7 @@ const PHONE = '(max-width: 860px)';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, LucideAngularModule, ToastModule, ConfirmDialogModule, SidebarComponent, CommandMenuComponent],
+  imports: [RouterOutlet, LucideAngularModule, ToastModule, ConfirmDialogModule, SidebarComponent, CommandMenuComponent, SampleBarComponent],
   template: `
     <div class="shell" [class.framed]="shown()" (keydown.escape)="drawer.set(false)">
       @if (shown()) {
@@ -30,7 +31,10 @@ const PHONE = '(max-width: 860px)';
         <app-sidebar [class.open]="drawer()" [slim]="slim() && !phone()" [attr.inert]="phone() && !drawer() ? '' : null" (toggleSlim)="toggleSlim()" (navigated)="drawer.set(false)" (search)="drawer.set(false); menu.open()" />
         <app-command-menu #menu />
       }
-      <main><router-outlet /></main>
+      <main>
+        @if (shown() && auth.inSample()) { <app-sample-bar /> }
+        <div class="content"><router-outlet /></div>
+      </main>
     </div>
     <p-toast position="bottom-right" [breakpoints]="{ '480px': { width: 'calc(100vw - 32px)', right: '16px' } }" />
     <p-confirmdialog [style]="{ width: '420px', maxWidth: 'calc(100vw - 32px)' }" />
@@ -38,7 +42,8 @@ const PHONE = '(max-width: 860px)';
   styles: `
     .shell { display: flex; height: 100dvh; }
     app-sidebar { flex: none; }
-    main { flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: var(--di-surface); }
+    main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--di-surface); }
+    .content { flex: 1; min-height: 0; }
     .framed main { margin: 8px 8px 8px 0; border-radius: 12px; box-shadow: 0 0 0 1px var(--di-border); }
     .topbar { display: none; }
 
