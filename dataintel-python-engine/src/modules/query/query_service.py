@@ -43,7 +43,11 @@ def values_sql(manifest: Manifest, model_name: str, column_name: str, contains: 
     model = manifest.model(model_name)
     if model is None:
         raise QueryRejected("UNKNOWN_TABLE", f'There is no table or index named "{model_name}".')
-    column = next((c for c in model.columns if c.name.lower() == column_name.lower()), None)
+    columns = {c.name.lower(): c for c in model.columns}
+    column = columns.get(column_name.lower())
+    if column is None and manifest.type != "MYSQL":
+        # A text field's keyword sub-field ("title.keyword"): ES SQL groups the field itself by it.
+        column = columns.get(column_name.lower().rpartition(".")[0])
     if column is None:
         raise QueryRejected("UNKNOWN_COLUMN", f'"{model.name}" has no column "{column_name}".',
                             f"Its columns: {', '.join(c.name for c in model.columns)}.")

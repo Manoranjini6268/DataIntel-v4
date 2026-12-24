@@ -52,6 +52,11 @@ class Elasticsearch(Postgres):
         # read; the generator still writes double quotes.
         IDENTIFIERS: ClassVar[list] = ['"', "`"]
 
+    class Parser(Postgres.Parser):
+        # sqlglot reads MATCH( as MySQL's `MATCH (a, b) AGAINST ('words')` and refused
+        # Elasticsearch's own `MATCH(field, 'words')`. Here it is a plain function.
+        FUNCTION_PARSERS: ClassVar[dict] = {k: v for k, v in Postgres.Parser.FUNCTION_PARSERS.items() if k != "MATCH"}
+
     class Generator(Postgres.Generator):
         # Postgres writes `INTERVAL '7 DAY'`, one string, which the `_sql` parser
         # refuses ("missing {'DAY', ...}"): every "in the last 7 days" failed.

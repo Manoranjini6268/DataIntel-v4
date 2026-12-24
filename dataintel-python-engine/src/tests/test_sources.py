@@ -44,4 +44,6 @@ def test_es_dates_at_midnight_read_as_days():
 def test_es_order_by_hint():
     from src.modules.query.sql_error_hints import es_hint
 
-    assert "bare aggregate" in es_hint("line 1:142: Cannot order by non-grouped column [revenue]")
+    hint = es_hint("line 1:142: Cannot order by non-grouped column [revenue]")
+    assert "bare aggregate" in hint
+    assert "AVG(CASE WHEN" in hint
