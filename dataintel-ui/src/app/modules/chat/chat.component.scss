@@ -7,7 +7,8 @@
 .skeleton.plot { height: 280px; border-radius: 10px; }
 
 /* Nothing asked yet: the question box is the page. */
-.home { justify-content: center; padding-bottom: 12vh; }
+.home { justify-content: safe center; overflow-y: auto; padding-bottom: 12vh; }
+.home > * { flex: none; }
 .home .scroller { flex: none; padding-bottom: 20px; overflow: visible; }
 .home h1 { font-size: 28px; line-height: 1.2; letter-spacing: -.03em; text-wrap: balance; }
 
