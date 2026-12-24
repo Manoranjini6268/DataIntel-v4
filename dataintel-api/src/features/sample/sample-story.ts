@@ -74,6 +74,6 @@ export const SAMPLE_STORY: SampleTurn[] = [
     answer: (rows, [overall]) =>
       `**${String(rows[0].product)}** stands out: ${percent(rows[0].refund_rate)} of the orders it is in were refunded, against ${percent(overall.refund_rate)} across the shop.`,
     charts: [{ resultId: 'r1', chartType: 'Bar Chart', x: 'refund_rate', y: 'product', title: 'Refund rate by product (%)' }],
-    followUps: ['When did the Burr Grinder Mini refunds start?', 'Which countries buy the most espresso machines?'],
+    followUps: ['How has the Burr Grinder Mini refund rate changed by month?', 'Which countries buy the most espresso machines?'],
   },
 ];
