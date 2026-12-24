@@ -1,0 +1,109 @@
+<div class="auth">
+  <section class="form-side">
+    <a class="brand" routerLink="/login"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 13h4v8H3zm7-6h4v14h-4zm7-4h4v18h-4z" /></svg> DataIntel</a>
+
+    <main class="panel">
+      @if (pending(); as p) {
+        <h1>Check your email</h1>
+        <p class="lead">
+          @if (p.purpose === 'register') { We sent a 6-digit code to <strong>{{ p.email }}</strong>. }
+          @else { If <strong>{{ p.email }}</strong> has an account, a 6-digit code is on its way. }
+          It expires in 10 minutes.
+        </p>
+        <form (ngSubmit)="submitCode()" novalidate>
+          <app-code-input [(value)]="code" [invalid]="!!error() && !code()" [disabled]="busy()" (completed)="codeCompleted()" />
+          @if (p.purpose === 'reset') {
+            <label for="new-password">New password</label>
+            <div class="password">
+              <input id="new-password" name="password" [type]="showPassword() ? 'text' : 'password'" [(ngModel)]="password" autocomplete="new-password" maxlength="128" />
+              <button type="button" (click)="showPassword.set(!showPassword())" [attr.aria-pressed]="showPassword()">{{ showPassword() ? 'Hide' : 'Show' }}</button>
+            </div>
+            <p class="hint">At least {{ passwordMin }} characters. Your other devices will be logged out.</p>
+          }
+          <div aria-live="polite">
+            @if (error()) { <p class="message error" role="alert"><lucide-icon name="circle-alert" [size]="15" /> {{ error() }}</p> }
+            @if (notice()) { <p class="message ok"><lucide-icon name="circle-check-big" [size]="15" /> {{ notice() }}</p> }
+          </div>
+          <button class="primary" type="submit" [disabled]="busy()">
+            @if (busy()) { <lucide-icon name="loader-circle" [size]="16" class="spin" /> }
+            {{ p.purpose === 'register' ? 'Verify and continue' : p.purpose === 'reset' ? 'Set new password' : 'Log in' }}
+          </button>
+        </form>
+        <p class="switch">
+          @if (resendIn() > 0) { <span>Resend the code in {{ resendIn() }}s</span> }
+          @else { <button type="button" class="link" [disabled]="busy()" (click)="resend()">Resend the code</button> }
+          <span aria-hidden="true">·</span>
+          <button type="button" class="link" (click)="startOver()">Use a different email</button>
+        </p>
+      } @else {
+        <h1>{{ mode() === 'register' ? 'Create your account' : mode() === 'forgot' ? 'Reset your password' : 'Welcome back' }}</h1>
+        <p class="lead">
+          {{ mode() === 'register' ? 'Connect your data and get answers you can check.' : mode() === 'forgot' ? 'We will email you a code to choose a new one.' : 'Log in to your workspace.' }}
+        </p>
+        <form (ngSubmit)="submit()" novalidate>
+          @if (mode() === 'register') {
+            <div class="pair">
+              <div>
+                <label for="name">Your name</label>
+                <input id="name" name="name" [(ngModel)]="name" autocomplete="name" maxlength="120" />
+              </div>
+              <div>
+                <label for="workspace">Workspace <span class="optional">optional</span></label>
+                <input id="workspace" name="workspace" [(ngModel)]="workspaceName" autocomplete="organization" maxlength="120" placeholder="Company or team" />
+              </div>
+            </div>
+          }
+          <label for="email">{{ mode() === 'register' ? 'Work email' : 'Email' }}</label>
+          <input id="email" name="email" type="email" [(ngModel)]="email" autocomplete="username" maxlength="254" placeholder="you@company.com" />
+          @if (mode() !== 'forgot') {
+            <div class="label-row">
+              <label for="password">Password</label>
+              @if (mode() === 'login') { <a routerLink="/forgot-password" queryParamsHandling="preserve">Forgot password?</a> }
+            </div>
+            <div class="password">
+              <input id="password" name="password" [type]="showPassword() ? 'text' : 'password'" [(ngModel)]="password" maxlength="128"
+                [attr.autocomplete]="mode() === 'register' ? 'new-password' : 'current-password'" />
+              <button type="button" (click)="showPassword.set(!showPassword())" [attr.aria-pressed]="showPassword()">{{ showPassword() ? 'Hide' : 'Show' }}</button>
+            </div>
+            @if (mode() === 'register') { <p class="hint">At least {{ passwordMin }} characters. A short phrase works well.</p> }
+          }
+          @if (error()) { <p class="message error" role="alert"><lucide-icon name="circle-alert" [size]="15" /> {{ error() }}</p> }
+          <button class="primary" type="submit" [disabled]="busy()">
+            @if (busy()) { <lucide-icon name="loader-circle" [size]="16" class="spin" /> }
+            {{ mode() === 'register' ? 'Create account' : mode() === 'forgot' ? 'Email me a code' : 'Log in' }}
+          </button>
+          @if (mode() === 'login') {
+            <div class="or"><span>or</span></div>
+            <button class="secondary" type="button" [disabled]="busy()" (click)="emailCode()"><lucide-icon name="mail" [size]="16" /> Email me a login code</button>
+          }
+        </form>
+        <p class="switch">
+          @if (mode() === 'login') { New here? <a routerLink="/register" queryParamsHandling="preserve">Create an account</a> }
+          @else { Already have an account? <a routerLink="/login" queryParamsHandling="preserve">Log in</a> }
+        </p>
+      }
+    </main>
+  </section>
+
+  <!-- What the product does, drawn as one answer. -->
+  <aside class="show-side" aria-hidden="true">
+    <div class="demo">
+      <p class="question">Which channel earns the most?</p>
+      <div class="answer">
+        <p><strong>Mobile</strong> leads with <strong>$412K</strong>, 41% of revenue.</p>
+        <div class="bars">
+          @for (b of [['Mobile', 100, '$412K'], ['Web', 70, '$287K'], ['Partner', 45, '$184K'], ['Store', 29, '$121K']]; track b[0]) {
+            <span>{{ b[0] }}</span><div class="track"><div class="bar" [style.width.%]="b[1]"></div></div><span class="value">{{ b[2] }}</span>
+          }
+        </div>
+        <pre>SELECT channel, SUM(total) AS revenue
+FROM orders
+GROUP BY channel
+ORDER BY revenue DESC</pre>
+        <p class="proof"><lucide-icon name="circle-check-big" [size]="14" /> Read-only query, checked before it ran</p>
+      </div>
+      <p class="caption">Sample data</p>
+    </div>
+    <h2>Ask your database.<br />See how it answered.</h2>
+  </aside>
+</div>

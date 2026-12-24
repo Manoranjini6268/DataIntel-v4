@@ -1,6 +1,6 @@
 :root {
-  --di-blue: #358ed7;
-  --di-blue-hover: #2679be;
+  --di-blue: #2f6bff;
+  --di-blue-hover: #1f58e6;
   --di-bg: #f6f8fb;
   --di-surface: #ffffff;
   --di-border: #e3e8ef;
@@ -8,6 +8,16 @@
   --di-muted: #6b7280;
   --di-danger: #d64545;
   --di-success: #2e9d62;
+
+  --di-ink: #0f1b2d;
+  --di-navy: #0f1e33;
+  --di-accent: #2f6bff;
+  --di-accent-hover: #1f58e6;
+  --di-accent-text: #1f58e6;
+  --di-accent-ring: rgb(47 107 255 / .18);
+  --di-border-strong: #cfd7e3;
+  --di-danger-text: #b42f2f;
+  --di-success-text: #1c7a48;
 }
 
 * { box-sizing: border-box; }
@@ -15,7 +25,7 @@
 html, body {
   height: 100%;
   margin: 0;
-  font-family: Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter Variable', Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
   font-size: 14px;
   color: var(--di-text);
   background: var(--di-bg);

@@ -4,7 +4,7 @@
       <h1>Datasources</h1>
       <p class="muted">Connect MySQL or Elasticsearch, then ask questions about it in Chat.</p>
     </div>
-    <p-button label="Add datasource" icon="pi pi-plus" (onClick)="openCreate()" />
+    @if (canManage()) { <p-button label="Add datasource" icon="pi pi-plus" (onClick)="openCreate()" /> }
   </header>
 
   @if (loading()) {
@@ -13,8 +13,8 @@
     <div class="empty">
       <lucide-icon name="database" [size]="36" />
       <h3>No datasources yet</h3>
-      <p class="muted">Add a MySQL database or an Elasticsearch cluster to start asking questions.</p>
-      <p-button label="Add datasource" icon="pi pi-plus" (onClick)="openCreate()" />
+      <p class="muted">{{ canManage() ? 'Add a MySQL database or an Elasticsearch cluster to start asking questions.' : 'Ask a workspace owner or admin to add one.' }}</p>
+      @if (canManage()) { <p-button label="Add datasource" icon="pi pi-plus" (onClick)="openCreate()" /> }
     </div>
   } @else {
     <div class="grid">
@@ -37,10 +37,12 @@
           <div class="actions">
             <p-button label="Chat" icon="pi pi-comments" size="small" [disabled]="ds.status !== 'CONNECTED'" (onClick)="chatWith(ds)" />
             <p-button label="Schema" icon="pi pi-sitemap" size="small" severity="secondary" [outlined]="true" (onClick)="openSchema(ds)" />
+            @if (canManage()) {
             <p-button icon="pi pi-refresh" size="small" severity="secondary" [text]="true" [loading]="testingId() === ds.id"
               ariaLabel="Test connection" (onClick)="test(ds)" />
             <p-button icon="pi pi-pencil" size="small" severity="secondary" [text]="true" ariaLabel="Edit" (onClick)="openEdit(ds)" />
             <p-button icon="pi pi-trash" size="small" severity="danger" [text]="true" ariaLabel="Delete" (onClick)="remove(ds)" />
+            }
           </div>
         </article>
       }

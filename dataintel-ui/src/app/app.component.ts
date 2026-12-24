@@ -1,22 +1,34 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
+import { MenuItem, MessageService } from 'primeng/api';
+import { MenuModule } from 'primeng/menu';
 import { ToastModule } from 'primeng/toast';
+import { AuthService, errorText } from '@core/auth.service';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideAngularModule, ToastModule, ConfirmDialogModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideAngularModule, MenuModule, ToastModule, ConfirmDialogModule],
   template: `
     <div class="shell">
-      <nav class="rail">
+      @if (auth.user(); as user) {
+      <nav class="rail" aria-label="Main">
         <div class="brand" title="DataIntel">
           <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M3 13h4v8H3zm7-6h4v14h-4zm7-4h4v18h-4z" /></svg>
         </div>
         <a routerLink="/chat" routerLinkActive="active" title="Chat"><lucide-icon name="message-square" [size]="20" /><span>Chat</span></a>
         <a routerLink="/dashboards" routerLinkActive="active" title="Dashboards"><lucide-icon name="layout-dashboard" [size]="20" /><span>Boards</span></a>
         <a routerLink="/datasources" routerLinkActive="active" title="Datasources"><lucide-icon name="database" [size]="20" /><span>Data</span></a>
+        <span class="spacer"></span>
+        <button type="button" class="avatar" [title]="user.name" [attr.aria-label]="'Account menu for ' + user.name" aria-haspopup="menu" (click)="menu.toggle($event)">{{ initials() }}</button>
+        <p-menu #menu [popup]="true" [model]="items()" appendTo="body">
+          <ng-template #start>
+            <div class="who"><strong>{{ user.name }}</strong><span>{{ user.email }}</span><span>{{ user.workspace.name }}</span></div>
+          </ng-template>
+        </p-menu>
       </nav>
+      }
       <main><router-outlet /></main>
     </div>
     <p-toast position="bottom-right" />
@@ -30,7 +42,30 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
       font-size: 11px; padding: 10px 0; width: 60px; border-radius: 10px; }
     .rail a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
     .rail a.active { background: rgba(53, 142, 215, .22); color: #fff; }
+    .spacer { flex: 1; }
+    .avatar { width: 36px; height: 36px; border: 0; border-radius: 50%; font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: var(--di-accent); cursor: pointer; }
+    .avatar:hover { box-shadow: 0 0 0 3px rgba(255, 255, 255, .16); }
+    .avatar:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .who { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 10px; border-bottom: 1px solid var(--di-border); font-size: 13px; color: var(--di-muted); }
+    .who strong { font-size: 14px; color: var(--di-ink); }
     main { flex: 1; min-width: 0; overflow: hidden; }
   `,
 })
-export class AppComponent {}
+export class AppComponent {
+  readonly auth = inject(AuthService);
+  private readonly toast = inject(MessageService);
+
+  readonly initials = computed(() => {
+    const words = (this.auth.user()?.name ?? '').split(/\s+/).filter(Boolean);
+    return [words[0], words.length > 1 ? words[words.length - 1] : undefined].map((w) => (w ? [...w][0].toUpperCase() : '')).join('');
+  });
+
+  readonly items = computed<MenuItem[]>(() => [
+    { label: 'Your account', icon: 'pi pi-user', routerLink: '/account' },
+    { label: 'Log out', icon: 'pi pi-sign-out', command: () => this.logout() },
+  ]);
+
+  private logout(): void {
+    this.auth.logout().catch((err) => this.toast.add({ severity: 'error', summary: 'You are still logged in', detail: errorText(err) }));
+  }
+}

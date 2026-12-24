@@ -13,6 +13,7 @@ import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { LucideAngularModule } from 'lucide-angular';
+import { AuthService } from '@core/auth.service';
 import { DatasourceService } from '@core/datasource.service';
 import { ConnectionTestResult, Datasource, DatasourceForm, DatasourceType, Manifest } from '@core/models';
 
@@ -36,6 +37,8 @@ export class DatasourcesComponent implements OnInit {
   private readonly toast = inject(MessageService);
   private readonly confirm = inject(ConfirmationService);
   private readonly router = inject(Router);
+  /** Owners and admins manage datasources; members ask questions of them. */
+  readonly canManage = inject(AuthService).canManageData;
 
   readonly datasources = signal<Datasource[]>([]);
   readonly loading = signal(true);
