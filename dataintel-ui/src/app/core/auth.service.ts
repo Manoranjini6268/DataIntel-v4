@@ -9,6 +9,8 @@ export interface CurrentUser {
   email: string;
   role: 'OWNER' | 'ADMIN' | 'MEMBER';
   workspace: { id: number; name: string };
+  /** Every workspace the user is in, this one included. */
+  workspaces: { id: number; name: string }[];
 }
 
 export interface Challenge {
@@ -77,12 +79,25 @@ export class AuthService {
     return this.signedIn(this.http.post<CurrentUser>(`${this.base}/reset-password`, { challengeId, code, password }));
   }
 
+  /** Creates an account from an invitation and joins its workspace. */
+  joinByInvite(token: string, name: string, password: string) {
+    return this.signedIn(this.http.post<CurrentUser>('/api/invites/register', { token, name, password }));
+  }
+
+  acceptInvite(token: string) {
+    return this.signedIn(this.http.post<CurrentUser>('/api/invites/accept', { token }));
+  }
+
   changePassword(currentPassword: string, password: string) {
     return this.http.post(`${this.base}/change-password`, { currentPassword, password });
   }
 
   updateName(name: string) {
     return this.signedIn(this.http.patch<CurrentUser>(`${this.base}/me`, { name }));
+  }
+
+  renameWorkspace(name: string) {
+    return this.signedIn(this.http.patch<CurrentUser>('/api/workspace', { name }));
   }
 
   sessions() {
@@ -101,11 +116,11 @@ export class AuthService {
    * Reloads the page once signed out, so nothing of this user's stays in memory for the
    * next. A session that had already ended counts as signed out.
    */
-  async logout(): Promise<void> {
+  async logout(next = '/login'): Promise<void> {
     await firstValueFrom(
       this.http.post(`${this.base}/logout`, {}).pipe(catchError((err: HttpErrorResponse) => (err.status === 401 ? of(null) : throwError(() => err)))),
     );
-    location.assign('/login');
+    location.assign(next);
   }
 
   /** The API said the session is over. */

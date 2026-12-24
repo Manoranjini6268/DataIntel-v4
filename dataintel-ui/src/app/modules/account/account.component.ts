@@ -5,8 +5,7 @@ import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { AuthService, DeviceSession, errorText } from '@core/auth.service';
-
-const ROLE_LABEL = { OWNER: 'Owner', ADMIN: 'Admin', MEMBER: 'Member' };
+import { ROLE_LABEL } from '@core/workspace.service';
 
 @Component({
   selector: 'app-account',

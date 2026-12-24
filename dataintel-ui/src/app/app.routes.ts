@@ -8,6 +8,7 @@ export const routes: Routes = [
   { path: 'login', loadComponent: loadAuth, canActivate: [signedOutGuard], data: { mode: 'login' }, title: 'Log in · DataIntel' },
   { path: 'register', loadComponent: loadAuth, canActivate: [signedOutGuard], data: { mode: 'register' }, title: 'Create your account · DataIntel' },
   { path: 'forgot-password', loadComponent: loadAuth, canActivate: [signedOutGuard], data: { mode: 'forgot' }, title: 'Reset your password · DataIntel' },
+  { path: 'invite', loadComponent: () => import('./modules/auth/invite.component').then((m) => m.InviteComponent), title: 'Your invitation · DataIntel', data: { bare: true } },
   {
     path: '',
     canActivate: [signedInGuard],
@@ -24,6 +25,7 @@ export const routes: Routes = [
       },
       { path: 'dashboards', loadComponent: () => import('./modules/dashboards/dashboards.component').then((m) => m.DashboardsComponent) },
       { path: 'dashboards/:id', loadComponent: () => import('./modules/dashboards/dashboards.component').then((m) => m.DashboardsComponent) },
+      { path: 'team', loadComponent: () => import('./modules/team/team.component').then((m) => m.TeamComponent) },
       { path: 'account', loadComponent: () => import('./modules/account/account.component').then((m) => m.AccountComponent) },
     ],
   },

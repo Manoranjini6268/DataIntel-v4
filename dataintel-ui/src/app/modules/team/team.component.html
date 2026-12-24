@@ -1,0 +1,81 @@
+<div class="page">
+  <div class="inner">
+    <header>
+      @if (renaming() !== null) {
+        <form class="rename" (ngSubmit)="rename()">
+          <input pInputText name="workspace" [ngModel]="renaming()" (ngModelChange)="renaming.set($event)" maxlength="120" aria-label="Workspace name" (keydown.escape)="renaming.set(null)" appAutofocus />
+          <p-button type="submit" label="Save" [disabled]="!renaming()!.trim()" />
+          <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="renaming.set(null)" />
+        </form>
+      } @else {
+        <div class="title">
+          <h1>{{ user()?.workspace?.name }}</h1>
+          @if (canManage()) { <p-button label="Rename" size="small" severity="secondary" [text]="true" ariaLabel="Rename the workspace" (onClick)="renaming.set(user()!.workspace.name)" /> }
+        </div>
+      }
+      <p class="muted">Everyone here shares the datasources and dashboards. Chats stay private.</p>
+    </header>
+
+    @if (canManage()) {
+      <form class="invite" (ngSubmit)="invite()" novalidate>
+        <div class="field grow">
+          <label for="invite-email">Invite by email</label>
+          <input pInputText id="invite-email" name="email" type="email" [(ngModel)]="email" placeholder="teammate@company.com" maxlength="254" autocomplete="off" [attr.aria-invalid]="!!inviteError()" />
+        </div>
+        <div class="field">
+          <label for="invite-role">Role</label>
+          <p-select inputId="invite-role" name="role" [options]="roleOptions" [(ngModel)]="role" optionLabel="label" optionValue="value" />
+        </div>
+        <p-button type="submit" label="Send invitation" [loading]="sending()" />
+      </form>
+      @if (inviteError()) { <p class="error-text note" role="alert">{{ inviteError() }}</p> }
+      @else { <p class="muted note">{{ role === 'ADMIN' ? 'Admins can manage datasources and invite people.' : 'Members can ask questions and build dashboards.' }}</p> }
+    }
+
+    @if (loading()) {
+      <p class="muted">Loading…</p>
+    } @else if (loadError()) {
+      <p class="error-text" role="alert">{{ loadError() }}</p>
+      <p-button label="Try again" severity="secondary" [outlined]="true" (onClick)="load()" />
+    } @else {
+      @if (invites().length) {
+        <h2>Invited <span class="count">{{ invites().length }}</span></h2>
+        <ul>
+          @for (i of invites(); track i.id) {
+            <li>
+              <span class="avatar pending" aria-hidden="true">{{ i.email[0].toUpperCase() }}</span>
+              <div class="who">
+                <strong>{{ i.email }}</strong>
+                <span [class]="i.expired ? 'error-text' : 'muted'">{{ labels[i.role] }} · {{ i.expired ? 'expired' : 'expires' }} {{ i.expiresAt | date: 'MMM d' }} · invited by {{ i.invitedBy }}</span>
+              </div>
+              <p-button label="Resend" size="small" severity="secondary" [text]="true" [loading]="busy() === 'i' + i.id" [ariaLabel]="'Resend the invitation to ' + i.email" (onClick)="resend(i)" />
+              <p-button label="Withdraw" size="small" severity="danger" [text]="true" [disabled]="busy() === 'i' + i.id" [ariaLabel]="'Withdraw the invitation to ' + i.email" (onClick)="withdraw(i)" />
+            </li>
+          }
+        </ul>
+      }
+
+      <h2>Members <span class="count">{{ members().length }}</span></h2>
+      <ul>
+        @for (m of members(); track m.userId) {
+          <li>
+            <span class="avatar" aria-hidden="true">{{ m.name[0].toUpperCase() }}</span>
+            <div class="who">
+              <strong>{{ m.name }} @if (m.userId === user()?.id) { <span class="muted you">You</span> }</strong>
+              <span class="muted">{{ m.email }}</span>
+            </div>
+            @if (canChange(m)) {
+              <p-select size="small" [options]="roleOptions" [ngModel]="m.role" (ngModelChange)="changeRole(m, $event)" optionLabel="label" optionValue="value"
+                [disabled]="busy() === 'm' + m.userId" [ariaLabel]="'Role of ' + m.name" />
+              <p-button label="Remove" size="small" severity="danger" [text]="true" [ariaLabel]="'Remove ' + m.name" (onClick)="remove(m)" />
+            } @else {
+              <span class="role muted">{{ labels[m.role] }}</span>
+              @if (m.userId === user()?.id && m.role !== 'OWNER') { <p-button label="Leave" size="small" severity="danger" [text]="true" (onClick)="leave()" /> }
+            }
+          </li>
+        }
+      </ul>
+      @if (alone() && canManage()) { <p class="muted empty">It is just you for now. Invite someone to share your datasources and dashboards.</p> }
+    }
+  </div>
+</div>

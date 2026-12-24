@@ -33,6 +33,7 @@ import {
   Table2,
   ChartColumn,
   Trash2,
+  Users,
   X,
   LucideAngularModule,
 } from 'lucide-angular';
@@ -59,7 +60,7 @@ export const appConfig: ApplicationConfig = {
     importProvidersFrom(
       LucideAngularModule.pick({
         ArrowUp, ArrowLeft, ArrowRight, LayoutDashboard, Pin, PinOff, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheckBig, Code2, Copy, Database, Ellipsis,
-        LoaderCircle, Mail, MessageSquare, Pencil, Plus, RefreshCw, Sparkles, Square, Table2, ChartColumn, Trash2, X,
+        LoaderCircle, Mail, MessageSquare, Pencil, Plus, RefreshCw, Sparkles, Square, Table2, ChartColumn, Trash2, Users, X,
       }),
     ),
     MessageService,

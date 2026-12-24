@@ -48,7 +48,8 @@ export class AuthComponent {
 
   name = '';
   workspaceName = '';
-  email = '';
+  /** Filled in when an invitation sends someone here. */
+  email = (history.state as { email?: string } | null)?.email ?? '';
   password = '';
   readonly passwordMin = PASSWORD_MIN;
 
