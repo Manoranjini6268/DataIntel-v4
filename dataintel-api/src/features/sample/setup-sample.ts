@@ -12,6 +12,8 @@ import { SAMPLE_TABLES, SampleConfig, sampleConfig, sampleProblem } from './samp
 import { buildShop } from './sample-shop';
 
 const BATCH = 1000;
+/** Written on every table this script makes. It only ever drops tables that carry it. */
+const MARK = 'DataIntel sample';
 const YESTERDAY = () => new Date(Date.now() - 86_400_000);
 
 const TABLES = [
@@ -41,12 +43,14 @@ export async function setupSample(admin: { host: string; port: number; user: str
   if (problem) throw new Error(problem);
   const db = await createConnection({ ...admin, charset: 'utf8mb4' });
   try {
+    // Every check comes before the first change.
     await refuseOthersData(db, config.database);
+    await refuseSharedLogin(db, config);
     await db.query(`CREATE DATABASE IF NOT EXISTS \`${config.database}\` CHARACTER SET utf8mb4`);
     await db.query(`USE \`${config.database}\``);
     await db.query('DROP EVENT IF EXISTS keep_current');
     await db.query(`DROP TABLE IF EXISTS ${[...SAMPLE_TABLES].reverse().join(', ')}`);
-    for (const statement of TABLES) await db.query(statement);
+    for (const statement of TABLES) await db.query(`${statement} COMMENT '${MARK}'`);
     const shop = buildShop(YESTERDAY());
     await insert(db, 'customers', shop.customers);
     await insert(db, 'products', shop.products);
@@ -60,26 +64,35 @@ export async function setupSample(admin: { host: string; port: number; user: str
   }
 }
 
-/** The four tables are dropped and rebuilt, so the database must not be one that holds anything else. */
+/** The tables are dropped and rebuilt, so only ones made here may be in the database. A name proves nothing: any shop has "orders". */
 async function refuseOthersData(db: Connection, database: string): Promise<void> {
-  const [rows] = await db.query<RowDataPacket[]>('SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?', [database]);
-  const others = rows.map((r) => String(r.name)).filter((name) => !SAMPLE_TABLES.includes(name));
-  if (others.length) throw new Error(`"${database}" holds tables that are not the sample's (${others.slice(0, 3).join(', ')}). Choose another SAMPLE_DB_NAME.`);
+  const [rows] = await db.query<RowDataPacket[]>('SELECT TABLE_NAME AS name, TABLE_COMMENT AS comment FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?', [database]);
+  const others = rows.filter((r) => r.comment !== MARK || !SAMPLE_TABLES.includes(String(r.name))).map((r) => String(r.name));
+  if (others.length) throw new Error(`"${database}" holds tables this script did not make (${others.slice(0, 3).join(', ')}). Nothing was changed. Choose another SAMPLE_DB_NAME.`);
+}
+
+/** Everyone's sample queries run as this login, so it must not reach anything else. */
+async function refuseSharedLogin(db: Connection, { user, database }: SampleConfig): Promise<void> {
+  const [known] = await db.query<RowDataPacket[]>('SELECT 1 FROM mysql.user WHERE User = ? AND Host = ?', [user, '%']);
+  if (!known.length) return;
+  const [grants] = await db.query<RowDataPacket[]>('SHOW GRANTS FOR ?@?', [user, '%']);
+  const extra = grants.map((row) => String(Object.values(row)[0])).filter((g) => !/^GRANT USAGE ON /.test(g) && !g.startsWith(`GRANT SELECT ON ${pattern(database)}.* TO`));
+  if (extra.length) throw new Error(`The login "${user}" can do more than read the sample. Nothing was changed. Choose another SAMPLE_DB_USER. It has: ${extra[0]}`);
+}
+
+/** An underscore in a GRANT matches any character unless it is escaped. */
+function pattern(database: string): string {
+  return `\`${database.replace(/_/g, '\\_')}\``;
 }
 
 async function insert(db: Connection, table: string, rows: unknown[][]): Promise<void> {
   for (let i = 0; i < rows.length; i += BATCH) await db.query(`INSERT INTO ${table} VALUES ?`, [rows.slice(i, i + BATCH)]);
 }
 
-/** Every user's queries run as this login, so it is refused if it can reach anything else. */
 async function createReader(db: Connection, { user, password, database }: SampleConfig): Promise<void> {
   await db.query('CREATE USER IF NOT EXISTS ?@? IDENTIFIED BY ?', [user, '%', password]);
   await db.query('ALTER USER ?@? IDENTIFIED BY ?', [user, '%', password]);
-  // An underscore in a GRANT matches any character unless it is escaped.
-  await db.query(`GRANT SELECT ON \`${database.replace(/_/g, '\\_')}\`.* TO ?@?`, [user, '%']);
-  const [grants] = await db.query<RowDataPacket[]>('SHOW GRANTS FOR ?@?', [user, '%']);
-  const extra = grants.map((row) => String(Object.values(row)[0])).filter((g) => !/^GRANT USAGE ON /.test(g) && !g.startsWith(`GRANT SELECT ON \`${database.replace(/_/g, '\\_')}\`.* TO`));
-  if (extra.length) throw new Error(`The login "${user}" can do more than read the sample. Choose another SAMPLE_DB_USER. It has: ${extra[0]}`);
+  await db.query(`GRANT SELECT ON ${pattern(database)}.* TO ?@?`, [user, '%']);
 }
 
 async function main(): Promise<void> {
