@@ -18,9 +18,14 @@ export class SpanCleaner {
     if (!live) return span;
     // The turn's context holds the datasource with its stored password. It is never recorded.
     live.requestContext = undefined;
+    // The provider's response headers name the account and carry cookies.
+    if (live.metadata?.headers) {
+      const { headers, ...metadata } = live.metadata;
+      live.metadata = metadata;
+    }
     if (live.attributes) {
       const attributes = { ...live.attributes };
-      if (!this.recordContent) for (const key of ['instructions', 'prompt', 'tools']) delete attributes[key];
+      if (!this.recordContent) for (const key of ['instructions', 'prompt', 'tools', 'toolDescription']) delete attributes[key];
       // Reasoning tokens are part of the output tokens. Sent as their own count, Langfuse adds them to the total again.
       const reasoning = attributes.usage?.outputDetails?.reasoning;
       if (reasoning !== undefined) {

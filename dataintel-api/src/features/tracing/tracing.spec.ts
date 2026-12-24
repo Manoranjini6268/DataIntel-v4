@@ -31,6 +31,11 @@ describe('SpanCleaner', () => {
     for (const recorded of [true, false]) expect(new SpanCleaner(recorded).process(span()).requestContext).toBeUndefined();
   });
 
+  it("never records the provider's response headers", () => {
+    const sent = { ...span(), metadata: { runId: 'r', headers: { 'set-cookie': 'x', 'openai-organization': 'acme' } } };
+    expect(new SpanCleaner(true).process(sent).metadata).toEqual({ runId: 'r', reasoningTokens: 5 });
+  });
+
   it('removes the instructions unless content is recorded', () => {
     expect(new SpanCleaner(false).process(span()).attributes).not.toHaveProperty('instructions');
     expect(new SpanCleaner(true).process(span()).attributes.instructions).toBe('rules');

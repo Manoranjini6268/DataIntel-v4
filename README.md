@@ -72,7 +72,7 @@ cd dataintel-api; npm run langfuse:setup
 
 4. Restart the API.
 
-Users, workspaces and conversations appear as ids, such as `user-42`. Questions, answers, queries and rows are not recorded unless `LANGFUSE_RECORD_CONTENT=true`, which is meant for debugging. Prices are those of the day an answer was given; when OpenAI changes them, update the model in Langfuse. Chat keeps working when Langfuse is down, but those answers may not be counted.
+Users, workspaces and conversations appear as ids, such as `user-42`, under the environment `dataintel-development` or `dataintel-production`. Questions, answers, queries and rows are not recorded unless `LANGFUSE_RECORD_CONTENT=true`, which is meant for debugging. Prices are those of the day an answer was given; when OpenAI changes them, update the model in Langfuse. Chat keeps working when Langfuse is down, but those answers may not be counted.
 
 ## Tests
 

@@ -62,7 +62,8 @@ export class TracingService implements OnModuleDestroy {
       baseUrl,
       publicKey,
       secretKey,
-      environment: isProduction() ? 'production' : 'development',
+      // Named for the app, so it can be told apart in a Langfuse project that others use too.
+      environment: isProduction() ? 'dataintel-production' : 'dataintel-development',
       realtime: !isProduction(),
     });
     this.logger.log(`Token usage goes to Langfuse at ${baseUrl}${recordContent ? ', with questions, answers and rows' : ', without any content'}`);
