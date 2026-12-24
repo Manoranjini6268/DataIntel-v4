@@ -58,7 +58,7 @@
                     @for (k of m.content.kpis; track k.field) {
                       <div class="kpi">
                         <span class="kpi-label">{{ k.label }}</span>
-                        <span class="kpi-value" [title]="formatValue(k.value, k.semanticType)">{{ formatHeadline(k.value, k.semanticType) }}</span>
+                        <span class="kpi-value" [title]="formatValue(k.value, k.semanticType, k.unit)">{{ formatHeadline(k.value, k.semanticType, k.unit) }}</span>
                       </div>
                     }
                   </div>
@@ -97,7 +97,7 @@
                           </thead>
                           <tbody>
                             @for (r of b.table.rows; track $index) {
-                              <tr>@for (c of b.table.columns; track c.field) { <td [class.num]="isNumericColumn(c.semanticType, c.field)">{{ formatValue(r[c.field], c.semanticType) }}</td> }</tr>
+                              <tr>@for (c of b.table.columns; track c.field) { <td [class.num]="isNumericColumn(c.semanticType, c.field)">{{ formatValue(r[c.field], c.semanticType, c.unit) }}</td> }</tr>
                             }
                           </tbody>
                         </table>

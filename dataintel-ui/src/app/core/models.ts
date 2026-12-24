@@ -1,3 +1,5 @@
+import type { PercentUnit } from './format';
+
 export type DatasourceType = 'MYSQL' | 'ELASTICSEARCH';
 export type DatasourceStatus = 'CONNECTED' | 'FAILED' | 'UNTESTED';
 
@@ -72,6 +74,7 @@ export interface ChatColumn {
   field: string;
   header: string;
   semanticType?: string;
+  unit?: PercentUnit;
 }
 
 export interface ChatTable {
@@ -87,6 +90,7 @@ export interface ChatKpi {
   label: string;
   value: unknown;
   semanticType?: string;
+  unit?: PercentUnit;
 }
 
 export interface ChatChart {

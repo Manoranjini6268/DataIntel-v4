@@ -1,4 +1,4 @@
-import { ChartCompilerService, humanize, semanticTypes } from './chart-compiler.service';
+import { ChartCompilerService, humanize, normalizeRows, percentUnit, semanticTypes } from './chart-compiler.service';
 import { StoredResult } from './chat-agent-context';
 
 function stored(id: string, columns: [string, 'number' | 'string' | 'date'][], rows: Record<string, unknown>[]): StoredResult {
@@ -92,6 +92,26 @@ describe('helpers', () => {
   it('humanizes field names', () => {
     expect(humanize('total_revenue')).toBe('Total revenue');
     expect(humanize('orderCount')).toBe('Order count');
+    expect(humanize('return_rate_pct')).toBe('Return rate (%)');
+  });
+
+  it('writes a month bucket as its month, and leaves other dates whole', () => {
+    const rows = [
+      { month: '2026-01-01T00:00:00.000Z', started: '2026-01-01T00:00:00.000Z' },
+      { month: '2026-02-01T00:00:00.000Z', started: '2026-02-01T00:00:00.000Z' },
+    ];
+    const columns = [{ name: 'month', type: 'date' as const }, { name: 'started', type: 'date' as const }];
+    expect(normalizeRows(rows, columns)).toEqual([
+      { month: '2026-01', started: '2026-01-01' },
+      { month: '2026-02', started: '2026-02-01' },
+    ]);
+  });
+
+  it('reads a percentage by its whole column', () => {
+    expect(percentUnit('return_rate', 'Percentage', [{ return_rate: 0.12 }, { return_rate: null }])).toEqual({ unit: 'fraction' });
+    expect(percentUnit('return_rate', 'Percentage', [{ return_rate: 0.5 }, { return_rate: 12 }])).toEqual({ unit: 'percent' });
+    expect(percentUnit('return_pct', 'Percentage', [{ return_pct: 0.5 }])).toEqual({ unit: 'percent' });
+    expect(percentUnit('revenue', 'Amount', [{ revenue: 0.5 }])).toEqual({});
   });
 
   it('infers semantic types', () => {
@@ -104,6 +124,21 @@ describe('helpers', () => {
       [{ month: '2026-01', revenue: 1, order_count: 2 }],
     );
     expect(types).toEqual({ month: 'YearMonth', revenue: 'Amount', order_count: 'Count' });
+  });
+});
+
+describe('percentages on a chart', () => {
+  const rates = stored('r1', [['country', 'string'], ['return_rate', 'number'], ['orders', 'number']], [
+    { country: 'IN', return_rate: 0.127, orders: 411 },
+    { country: 'US', return_rate: 0.098, orders: 387 },
+  ]);
+  const scales = (x: string, y: string) =>
+    (new ChartCompilerService().compileChart({ resultId: 'r1', chartType: 'Bar Chart', x, y }, rates)!.config['options'] as { scales: Record<string, { unit?: string }> }).scales;
+
+  it('marks the value axis, whichever way the bars run', () => {
+    expect(scales('country', 'return_rate')['y'].unit).toBe('fraction');
+    expect(scales('return_rate', 'country')['x'].unit).toBe('fraction');
+    expect(scales('country', 'orders')['y'].unit).toBeUndefined();
   });
 });
 

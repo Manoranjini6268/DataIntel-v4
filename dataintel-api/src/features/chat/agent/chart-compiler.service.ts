@@ -9,6 +9,7 @@ import {
   ChatMessageContent,
   ChatTable,
   ChatTableColumn,
+  PercentUnit,
   StoredResult,
 } from './chat-agent-context';
 
@@ -33,6 +34,7 @@ const NO_CHART = /\b(no|not|without|don'?t (?:need|want))\s+(?:an?\s+|any\s+|the
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_DATETIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/;
 const YEAR_MONTH = /^\d{4}-\d{2}$/;
+const MONTH_START = /^\d{4}-\d{2}-01$/;
 
 /** The chart types Flint can draw for Chart.js — the list the agent picks from. */
 export function supportedChartTypes(): string[] {
@@ -183,6 +185,7 @@ export class ChartCompilerService {
         chart_spec: { chartType: effectiveType, encodings },
       } as never) as Record<string, unknown>;
       relabel(config, result.columns);
+      if (ys.length && !PART_TO_WHOLE.has(chartType) && !MEASURE_X.has(chartType)) markPercentAxis(config, isMeasure(types[x]) ? [x] : ys, types, rows);
       const spec = { chartType: request.chartType, x, ...(ys.length ? { y: ys.length === 1 ? ys[0] : ys } : {}), ...(color ? { color } : {}) };
       return { title: request.title, chartType: effectiveType, config: stripPrivate(config), resultId: stored.id, spec };
     } catch (err) {
@@ -216,7 +219,7 @@ export class ChartCompilerService {
     const types = semanticTypes(result.columns, result.rows);
     const picked = (only ?? []).map((name) => resolveField(name, result.columns)).filter(isDefined);
     const fields = picked.length ? picked : result.columns.map((c) => c.name);
-    const columns: ChatTableColumn[] = fields.map((name) => ({ field: name, header: humanize(name), semanticType: types[name] }));
+    const columns: ChatTableColumn[] = fields.map((name) => ({ field: name, header: humanize(name), semanticType: types[name], ...percentUnit(name, types[name], result.rows) }));
     const rows = normalizeRows(result.rows.slice(0, MAX_TABLE_ROWS), result.columns).map((row) =>
       Object.fromEntries(fields.map((f) => [f, row[f]])),
     );
@@ -243,6 +246,7 @@ export class ChartCompilerService {
       label: humanize(column.name),
       value: row[column.name],
       semanticType: types[column.name],
+      ...percentUnit(column.name, types[column.name], stored.result.rows),
     }));
   }
 
@@ -334,11 +338,12 @@ export function semanticTypes(columns: ResultColumn[], rows: Record<string, unkn
 
 /**
  * Dates as the reader expects them: a midnight timestamp is the date alone, and ES's
- * ISO strings lose their milliseconds and zone. Numbers stay numbers.
+ * ISO strings lose their milliseconds and zone. A "month" column of month starts is
+ * written "2026-03", as MySQL's own month buckets are. Numbers stay numbers.
  */
 export function normalizeRows(rows: Record<string, unknown>[], columns: ResultColumn[]): Record<string, unknown>[] {
   const dateColumns = columns.filter((c) => c.type === 'date').map((c) => c.name);
-  return rows.map((row) => {
+  const normalized = rows.map((row) => {
     const copy: Record<string, unknown> = { ...row };
     for (const [key, value] of Object.entries(copy)) {
       if (typeof value === 'string') {
@@ -352,6 +357,11 @@ export function normalizeRows(rows: Record<string, unknown>[], columns: ResultCo
     }
     return copy;
   });
+  for (const { name } of columns) {
+    if (!/month/i.test(name) || !normalized.every((row) => row[name] == null || MONTH_START.test(String(row[name])))) continue;
+    for (const row of normalized) if (row[name] != null) row[name] = String(row[name]).slice(0, 7);
+  }
+  return normalized;
 }
 
 /** The largest slices, with the rest summed into one "Other" slice. */
@@ -372,8 +382,25 @@ export function humanize(field: string): string {
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/[_\-.]+/g, ' ')
     .trim()
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/ (pct|percent|percentage)$/, ' (%)');
   return words ? words[0].toUpperCase() + words.slice(1) : field;
+}
+
+/** Whether a percentage column counts to 1 or to 100, judged from the whole column: 0.5 alone could be either. */
+export function percentUnit(name: string, type: string | undefined, rows: Record<string, unknown>[]): { unit?: PercentUnit } {
+  if (type !== 'Percentage') return {};
+  if (/percent|pct/i.test(name)) return { unit: 'percent' };
+  return { unit: rows.every((row) => Math.abs(Number(row[name]) || 0) <= 1) ? 'fraction' : 'percent' };
+}
+
+/** Tells the client that the value axis holds percentages, when every measure on it does. */
+function markPercentAxis(config: Record<string, unknown>, measures: string[], types: Record<string, string>, rows: Record<string, unknown>[]): void {
+  const units = new Set(measures.map((m) => percentUnit(m, types[m], rows).unit));
+  const [unit] = units;
+  const options = config['options'] as { indexAxis?: string; scales?: Record<string, Record<string, unknown>> } | undefined;
+  const axis = options?.scales?.[options.indexAxis === 'y' ? 'x' : 'y'];
+  if (units.size === 1 && unit && axis) axis['unit'] = unit;
 }
 
 /** Series names and axis titles as headers rather than column names. */

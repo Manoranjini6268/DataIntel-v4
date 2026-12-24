@@ -1,4 +1,5 @@
 import { Chart, type ChartConfiguration, type Plugin } from 'chart.js';
+import { formatPercent, type PercentUnit } from '@core/format';
 
 /** The page's colours, read when a chart is drawn so it follows the theme. */
 export interface ChartColors {
@@ -69,8 +70,9 @@ const short = (value: number) => (Math.abs(value) >= 10_000 ? compact.format(val
 /** Prints figures on the marks themselves: every bar's at its tip, or a line's peak. */
 export const directLabels: Plugin = {
   id: 'directLabels',
-  afterDatasetsDraw(chart: Chart, _args, options: { mode?: 'tips' | 'peak'; color?: string; surface?: string; font?: string }) {
+  afterDatasetsDraw(chart: Chart, _args, options: { mode?: 'tips' | 'peak'; color?: string; surface?: string; font?: string; unit?: PercentUnit }) {
     if (!options.mode) return;
+    const figure = (value: number) => (options.unit ? formatPercent(value, options.unit) : short(value));
     const values = chart.data.datasets[0].data as number[];
     const { ctx, chartArea } = chart;
     const marks = chart.getDatasetMeta(0).data;
@@ -79,12 +81,12 @@ export const directLabels: Plugin = {
     ctx.font = `500 12px ${options.font}`;
     if (options.mode === 'tips') {
       ctx.textBaseline = 'middle';
-      marks.forEach((mark, i) => typeof values[i] === 'number' && ctx.fillText(short(values[i]), mark.x + 8, mark.y));
+      marks.forEach((mark, i) => typeof values[i] === 'number' && ctx.fillText(figure(values[i]), mark.x + 8, mark.y));
     } else {
       const peak = values.reduce((best, v, i) => (v > values[best] ? i : best), 0);
       const { x, y } = marks[peak];
       ctx.textAlign = x < chartArea.left + 30 ? 'left' : x > chartArea.right - 30 ? 'right' : 'center';
-      ctx.fillText(short(values[peak]), x, y - 12);
+      ctx.fillText(figure(values[peak]), x, y - 12);
       ctx.beginPath();
       ctx.arc(x, y, 4, 0, 2 * Math.PI);
       ctx.fillStyle = String(chart.data.datasets[0].borderColor);
@@ -158,6 +160,8 @@ export function applyTheme(config: ChartConfiguration, c: ChartColors, fill: boo
   const categorical = type === 'bar' || type === 'line';
   if (categorical) options['interaction'] = { mode: 'index', axis: horizontal ? 'y' : 'x', intersect: false };
 
+  // The API marks a value axis that holds percentages.
+  const unit: PercentUnit | undefined = categorical ? options['scales']?.[horizontal ? 'x' : 'y']?.unit : undefined;
   const twoMeasures = !!options['scales']?.['y1'];
   for (const [id, scale] of Object.entries((options['scales'] ?? {}) as Record<string, any>)) {
     const isCategory = categorical && id === (horizontal ? 'y' : 'x');
@@ -175,7 +179,7 @@ export function applyTheme(config: ChartConfiguration, c: ChartColors, fill: boo
       };
     } else if (categorical && scale.type !== 'logarithmic') {
       scale.ticks.maxTicksLimit = 6;
-      scale.ticks.callback = (value: number | string) => (typeof value === 'number' ? short(value) : value);
+      scale.ticks.callback = (value: number | string) => (typeof value !== 'number' ? value : unit ? formatPercent(value, unit) : short(value));
       if (tips) scale.display = false; // each bar carries its own figure
     }
   }
@@ -209,6 +213,7 @@ export function applyTheme(config: ChartConfiguration, c: ChartColors, fill: boo
     callbacks: {
       ...(plugins.tooltip?.callbacks ?? {}),
       ...(categorical ? { title: (items: { label: string }[]) => categoryLabel(items[0]?.label) } : {}),
+      ...(unit ? { label: (item: any) => ` ${item.dataset.label ?? ''}: ${formatPercent(Number(item.raw), unit)}` } : {}),
       // The swatch would otherwise take the surface-coloured gap around a bar or slice.
       labelColor: (item: any) => {
         const own = item.dataset.backgroundColor;
@@ -220,7 +225,7 @@ export function applyTheme(config: ChartConfiguration, c: ChartColors, fill: boo
   };
   plugins.crosshair = { color: c.border };
   const peak = type === 'line' && single && labels.length > 2;
-  plugins.directLabels = { mode: tips ? 'tips' : peak ? 'peak' : undefined, color: c.text, surface: c.surface, font: c.font };
+  plugins.directLabels = { mode: tips ? 'tips' : peak ? 'peak' : undefined, color: c.text, surface: c.surface, font: c.font, unit };
   if (tips) options['layout'] = { padding: { right: 56 } };
   if (peak) options['layout'] = { padding: { top: 22, right: 8 } };
 }
