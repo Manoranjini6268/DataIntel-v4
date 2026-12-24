@@ -5,17 +5,18 @@ import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { AuthService, DeviceSession, errorText } from '@core/auth.service';
+import { ThemePickerComponent } from '../shell/theme-picker.component';
 import { ROLE_LABEL } from '@core/workspace.service';
 
 @Component({
   selector: 'app-account',
-  imports: [FormsModule, DatePipe, ButtonModule, InputTextModule],
+  imports: [FormsModule, DatePipe, ButtonModule, InputTextModule, ThemePickerComponent],
   template: `
     <div class="page">
       @if (auth.user(); as user) {
         <header>
           <h1>Your account</h1>
-          <p class="muted">{{ user.email }} · {{ roles[user.role] }} of {{ user.workspace.name }}</p>
+          <p class="muted">{{ user.email }}, {{ roles[user.role] }} in {{ user.workspace.name }}</p>
         </header>
 
         <section>
@@ -25,6 +26,11 @@ import { ROLE_LABEL } from '@core/workspace.service';
             <input pInputText id="name" name="name" [(ngModel)]="name" maxlength="120" autocomplete="name" />
             <p-button type="submit" label="Save name" [loading]="savingName()" [disabled]="!name.trim() || name.trim() === user.name" />
           </form>
+        </section>
+
+        <section>
+          <div class="about"><h2>Theme</h2><p class="muted">For this browser. System follows your device.</p></div>
+          <app-theme-picker />
         </section>
 
         <section>
@@ -49,7 +55,7 @@ import { ROLE_LABEL } from '@core/workspace.service';
                 <li>
                   <div>
                     <strong>{{ s.device }}</strong> @if (s.current) { <span class="tag">This device</span> }
-                    <p class="muted small">{{ s.ip }} · active {{ s.lastSeenAt | date: 'MMM d, HH:mm' }}</p>
+                    <p class="muted small">{{ s.ip }}, active {{ s.lastSeenAt | date: 'MMM d, HH:mm' }}</p>
                   </div>
                   @if (!s.current) { <p-button label="Log out" size="small" severity="secondary" [outlined]="true" [ariaLabel]="'Log out ' + s.device" (onClick)="revoke(s)" /> }
                 </li>
@@ -65,7 +71,6 @@ import { ROLE_LABEL } from '@core/workspace.service';
     .page { height: 100%; overflow-y: auto; padding: 36px 40px 60px; }
     header, section { max-width: 860px; margin: 0 auto; }
     header { margin-bottom: 28px; }
-    h1 { font-size: 24px; letter-spacing: -.02em; }
     h2 { font-size: 15px; }
     header p, .about p { margin: 5px 0 0; line-height: 1.5; }
     section { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 40px; padding: 28px 0; border-top: 1px solid var(--di-border); }
@@ -73,12 +78,13 @@ import { ROLE_LABEL } from '@core/workspace.service';
     label { margin-bottom: 6px; font-size: 13px; font-weight: 550; }
     form input { width: 100%; margin-bottom: 16px; }
     form p { margin: -8px 0 16px; }
+    app-theme-picker { max-width: 320px; }
     ul { list-style: none; margin: 0 0 10px; padding: 0; }
     li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--di-border); }
     li:first-child { padding-top: 0; }
     li p { margin: 3px 0 0; }
     .small { font-size: 13px; }
-    .tag { margin-left: 6px; padding: 2px 8px; border-radius: 20px; font-size: 12px; color: var(--di-success-text); background: #e5f6ed; }
+    .tag { margin-left: 6px; padding: 2px 8px; border-radius: 20px; font-size: 12px; color: var(--di-success-text); background: var(--di-success-soft); }
     @media (max-width: 760px) { .page { padding: 24px 18px 40px; } section { grid-template-columns: 1fr; gap: 18px; } }
   `,
 })

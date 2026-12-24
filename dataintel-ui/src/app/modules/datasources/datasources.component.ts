@@ -10,7 +10,6 @@ import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { PasswordModule } from 'primeng/password';
 import { SelectModule } from 'primeng/select';
-import { TagModule } from 'primeng/tag';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { LucideAngularModule } from 'lucide-angular';
 import { AuthService } from '@core/auth.service';
@@ -27,7 +26,7 @@ function blankForm(type: DatasourceType = 'MYSQL'): DatasourceForm {
   selector: 'app-datasources',
   imports: [
     FormsModule, DatePipe, DecimalPipe, ButtonModule, DialogModule, InputTextModule, InputNumberModule, PasswordModule,
-    SelectModule, TagModule, ToggleSwitchModule, LucideAngularModule,
+    SelectModule, ToggleSwitchModule, LucideAngularModule,
   ],
   templateUrl: './datasources.component.html',
   styleUrl: './datasources.component.scss',
@@ -214,9 +213,7 @@ export class DatasourcesComponent implements OnInit {
     this.router.navigate(['/chat'], { queryParams: { datasourceId: ds.id } });
   }
 
-  statusSeverity(ds: Datasource): 'success' | 'danger' | 'secondary' {
-    return ds.status === 'CONNECTED' ? 'success' : ds.status === 'FAILED' ? 'danger' : 'secondary';
-  }
+  readonly statusLabel: Record<Datasource['status'], string> = { CONNECTED: 'Connected', FAILED: 'Connection failed', UNTESTED: 'Not tested yet' };
 
   private resetFormState(): void {
     this.formTest.set(null);

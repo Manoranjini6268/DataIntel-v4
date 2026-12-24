@@ -8,6 +8,7 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { LucideAngularModule } from 'lucide-angular';
+import { AgoPipe } from '@core/ago.pipe';
 import { AutofocusDirective } from '@core/autofocus.directive';
 import { DashboardService } from '@core/dashboard.service';
 import { DashboardDetail, DashboardSummary, PinnedChart } from '@core/models';
@@ -55,7 +56,7 @@ interface Gesture {
 
 @Component({
   selector: 'app-dashboards',
-  imports: [AutofocusDirective, FormsModule, DatePipe, RouterLink, ButtonModule, DialogModule, InputTextModule, LucideAngularModule, ChatChartComponent],
+  imports: [AutofocusDirective, FormsModule, DatePipe, AgoPipe, RouterLink, ButtonModule, DialogModule, InputTextModule, LucideAngularModule, ChatChartComponent],
   templateUrl: './dashboards.component.html',
   styleUrl: './dashboards.component.scss',
 })

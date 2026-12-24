@@ -8,7 +8,7 @@
   </header>
 
   @if (loading()) {
-    <p class="muted">Loading…</p>
+    <div class="skeleton loading" role="status" aria-label="Loading"></div>
   } @else if (!datasources().length) {
     <div class="empty">
       <lucide-icon name="database" [size]="36" />
@@ -17,40 +17,34 @@
       @if (canManage()) { <p-button label="Add datasource" icon="pi pi-plus" (onClick)="openCreate()" /> }
     </div>
   } @else {
-    <div class="grid">
+    <ul class="list">
       @for (ds of datasources(); track ds.id) {
-        <article class="card">
-          <div class="card-top">
-            <span class="type" [class.es]="ds.type === 'ELASTICSEARCH'">{{ ds.type === 'MYSQL' ? 'MySQL' : 'Elasticsearch' }}</span>
-            <p-tag [value]="ds.status" [severity]="statusSeverity(ds)" />
+        <li>
+          <div class="about">
+            <h2>{{ ds.name }}</h2>
+            <p class="muted">{{ ds.type === 'MYSQL' ? 'MySQL' : 'Elasticsearch' }} at {{ ds.host }}:{{ ds.port }}@if (ds.databaseName && ds.databaseName !== '*') {, {{ ds.databaseName }}}</p>
+            @if (ds.status === 'FAILED' && ds.lastError) { <p class="error-text">{{ ds.lastError }}</p> }
           </div>
-          <h3>{{ ds.name }}</h3>
-          <p class="conn muted">
-            {{ ds.host }}:{{ ds.port }}@if (ds.databaseName && ds.databaseName !== '*') { / {{ ds.databaseName }} }
-          </p>
-          @if (ds.status === 'FAILED' && ds.lastError) {
-            <p class="error-text small">{{ ds.lastError }}</p>
-          }
-          @if (ds.lastTestedAt) {
-            <p class="muted small">Tested {{ ds.lastTestedAt | date: 'medium' }}</p>
-          }
+          <div class="state">
+            <span class="status" [class]="ds.status.toLowerCase()"><lucide-icon [name]="ds.status === 'CONNECTED' ? 'circle-check-big' : 'circle-alert'" [size]="14" /> {{ statusLabel[ds.status] }}</span>
+            @if (ds.lastTestedAt) { <span class="muted">Tested {{ ds.lastTestedAt | date: 'MMM d, HH:mm' }}</span> }
+          </div>
           <div class="actions">
-            <p-button label="Chat" icon="pi pi-comments" size="small" [disabled]="ds.status !== 'CONNECTED'" (onClick)="chatWith(ds)" />
-            <p-button label="Schema" icon="pi pi-sitemap" size="small" severity="secondary" [outlined]="true" (onClick)="openSchema(ds)" />
+            <p-button label="Ask" size="small" severity="secondary" [outlined]="true" [disabled]="ds.status !== 'CONNECTED'" [ariaLabel]="'Ask ' + ds.name + ' a question'" (onClick)="chatWith(ds)" />
+            <p-button label="Schema" size="small" severity="secondary" [text]="true" [ariaLabel]="'Schema of ' + ds.name" (onClick)="openSchema(ds)" />
             @if (canManage()) {
-            <p-button icon="pi pi-refresh" size="small" severity="secondary" [text]="true" [loading]="testingId() === ds.id"
-              ariaLabel="Test connection" (onClick)="test(ds)" />
-            <p-button icon="pi pi-pencil" size="small" severity="secondary" [text]="true" ariaLabel="Edit" (onClick)="openEdit(ds)" />
-            <p-button icon="pi pi-trash" size="small" severity="danger" [text]="true" ariaLabel="Delete" (onClick)="remove(ds)" />
+              <button type="button" class="icon-btn" title="Test connection" [disabled]="testingId() === ds.id" (click)="test(ds)"><lucide-icon name="refresh-cw" [size]="15" [class.spin]="testingId() === ds.id" /></button>
+              <button type="button" class="icon-btn" title="Edit" (click)="openEdit(ds)"><lucide-icon name="pencil" [size]="15" /></button>
+              <button type="button" class="icon-btn danger" title="Delete" (click)="remove(ds)"><lucide-icon name="trash-2" [size]="15" /></button>
             }
           </div>
-        </article>
+        </li>
       }
-    </div>
+    </ul>
   }
 </div>
 
-<p-dialog [(visible)]="dialogOpen" [modal]="true" [style]="{ width: '520px' }" [header]="editing ? 'Edit datasource' : 'Add datasource'">
+<p-dialog [(visible)]="dialogOpen" [modal]="true" [style]="{ width: '520px', maxWidth: 'calc(100vw - 24px)' }" [header]="editing ? 'Edit datasource' : 'Add datasource'">
   <form class="form" (ngSubmit)="save()">
     <label>Type
       <p-select [options]="typeOptions" [(ngModel)]="form.type" name="type" optionLabel="label" optionValue="value"
@@ -84,7 +78,7 @@
     @if (formTest(); as result) {
       <div class="test-result" [class.ok]="result.ok">
         <lucide-icon [name]="result.ok ? 'circle-check-big' : 'circle-alert'" [size]="16" />
-        {{ result.ok ? 'Connected' + (result.serverVersion ? ' — server ' + result.serverVersion : '') : result.message }}
+        {{ result.ok ? 'Connected' + (result.serverVersion ? ' to server ' + result.serverVersion : '') : result.message }}
       </div>
     }
     @if (formError()) {
@@ -95,12 +89,12 @@
       <p-button label="Test connection" severity="secondary" [outlined]="true" [loading]="testingForm()" (onClick)="testForm()" />
       <span class="spacer"></span>
       <p-button label="Cancel" [text]="true" severity="secondary" (onClick)="dialogOpen = false" />
-      <p-button [label]="editing ? 'Save' : 'Add'" type="submit" [loading]="saving()" />
+      <p-button [label]="editing ? 'Save changes' : 'Add datasource'" type="submit" [loading]="saving()" />
     </div>
   </form>
 </p-dialog>
 
-<p-dialog [(visible)]="schemaOpen" [modal]="true" [style]="{ width: '760px' }" [header]="'Schema — ' + (schemaFor()?.name ?? '')">
+<p-dialog [(visible)]="schemaOpen" [modal]="true" [style]="{ width: '760px', maxWidth: 'calc(100vw - 24px)' }" [header]="'Schema of ' + (schemaFor()?.name ?? '')">
   <div class="schema-bar">
     <input pInputText placeholder="Filter tables and columns" [ngModel]="schemaFilter()" (ngModelChange)="schemaFilter.set($event)" />
     @if (schemaFor(); as ds) {
@@ -117,8 +111,8 @@
         <details>
           <summary>
             <strong>{{ model.name }}</strong>
-            <span class="muted">{{ model.kind }} · {{ model.columns.length }} columns
-              @if (model.rowEstimate != null) { · ~{{ model.rowEstimate | number }} {{ model.kind === 'index' ? 'docs' : 'rows' }} }</span>
+            <span class="muted">{{ model.kind }}, {{ model.columns.length }} columns
+              @if (model.rowEstimate != null) {, about {{ model.rowEstimate | number }} {{ model.kind === 'index' ? 'docs' : 'rows' }} }</span>
           </summary>
           <table>
             @for (col of model.columns; track col.name) {
@@ -126,8 +120,8 @@
                 <td class="mono">{{ col.name }}</td>
                 <td class="muted mono">{{ col.type }}</td>
                 <td>
-                  @if (col.primaryKey) { <span class="chip">PK</span> }
-                  @if (col.references) { <span class="chip">→ {{ col.references }}</span> }
+                  @if (col.primaryKey) { <span class="chip">Primary key</span> }
+                  @if (col.references) { <span class="chip">to {{ col.references }}</span> }
                   @if (col.values?.length) { <span class="muted small">{{ col.values!.join(', ') }}</span> }
                 </td>
               </tr>

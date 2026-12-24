@@ -1,9 +1,9 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, effect, inject, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 import { Subscription, filter, startWith } from 'rxjs';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
 import { Menu, MenuModule } from 'primeng/menu';
@@ -13,13 +13,17 @@ import { MenuItem } from 'primeng/api';
 import { DashboardService } from '@core/dashboard.service';
 import { LucideAngularModule } from 'lucide-angular';
 import { AutofocusDirective } from '@core/autofocus.directive';
+import { AuthService } from '@core/auth.service';
 import { ChatService } from '@core/chat.service';
+import { ConversationStore } from '@core/conversation.store';
 import { DatasourceService } from '@core/datasource.service';
 import { EmphasisPipe } from '@core/emphasis.pipe';
-import { formatValue, isNumericColumn } from '@core/format';
-import { ChartPin, ChatChart, ChatMessage, ChatTable, ChatToolCall, ConversationSummary, Datasource } from '@core/models';
+import { starterQuestions } from '@core/starter-questions';
+import { formatHeadline, formatValue, isNumericColumn } from '@core/format';
+import { ChartPin, ChatChart, ChatMessage, ChatTable, ChatToolCall, Datasource, Manifest } from '@core/models';
 import { messageOf } from '../datasources/datasources.component';
 import { MarkdownBlock, markdownBlocks } from '@core/markdown-blocks';
+import { AnswerProofComponent } from './answer-proof.component';
 import { ChatChartComponent } from './chat-chart/chat-chart.component';
 
 const STEP_LABELS: Record<string, string> = {
@@ -42,6 +46,10 @@ const STARTERS: Record<string, string[]> = {
   ELASTICSEARCH: ['What indices and fields are there?', 'How many documents per day this month?', 'Top values of the main category field'],
 };
 
+/** The source last asked, so a new chat starts where the user works. */
+const SOURCE_KEY = 'di-source';
+const MAX_CONTENTS = 5;
+
 /** A chart, or a table, as drawn in an answer: a chart carries its rows' table for the toggle. */
 interface AnswerBlock {
   key: string;
@@ -53,7 +61,7 @@ interface AnswerBlock {
 
 @Component({
   selector: 'app-chat',
-  imports: [AutofocusDirective, NgTemplateOutlet, FormsModule, ButtonModule, SelectModule, MenuModule, DialogModule, InputTextModule, LucideAngularModule, EmphasisPipe, ChatChartComponent],
+  imports: [AutofocusDirective, RouterLink, NgTemplateOutlet, FormsModule, ButtonModule, SelectModule, MenuModule, DialogModule, InputTextModule, LucideAngularModule, EmphasisPipe, ChatChartComponent, AnswerProofComponent],
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss',
 })
@@ -63,7 +71,8 @@ export class ChatComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   readonly router = inject(Router);
   private readonly toast = inject(MessageService);
-  private readonly confirm = inject(ConfirmationService);
+  private readonly store = inject(ConversationStore);
+  readonly canManage = inject(AuthService).canManageData;
 
   private readonly dashboardApi = inject(DashboardService);
 
@@ -77,25 +86,35 @@ export class ChatComponent implements OnInit, OnDestroy {
   newBoardName = '';
   private pinTarget?: { messageId: number; chartIndex: number };
 
-  readonly conversations = signal<ConversationSummary[]>([]);
   readonly datasources = signal<Datasource[]>([]);
+  readonly datasourcesLoaded = signal(false);
   readonly connected = computed(() => this.datasources().filter((d) => d.status === 'CONNECTED'));
   readonly conversationId = signal<number | null>(null);
-  /** The datasource the next question goes to; null is General Chat, the default. */
+  /** The datasource the next question goes to; null is General Chat. */
   readonly selectedDatasourceId = signal<number | null>(null);
   readonly messages = signal<ChatMessage[]>([]);
   readonly loadingMessages = signal(false);
   readonly sending = signal(false);
-  readonly renamingId = signal<number | null>(null);
-  renameText = '';
   draft = '';
 
   /** Per answer block: whether the table is shown instead of the chart. */
   readonly showTable = signal<Record<string, boolean>>({});
-  readonly openSql = signal<Record<string, boolean>>({});
 
   readonly activeDatasource = computed(() => this.datasources().find((d) => d.id === this.selectedDatasourceId()) ?? null);
-  readonly starters = computed(() => STARTERS[this.activeDatasource()?.type ?? 'GENERAL']);
+  /** Schemas read so far, for the first questions a datasource suggests. */
+  private readonly schemas = signal<Record<number, Manifest>>({});
+  private readonly schema = computed(() => this.schemas()[this.selectedDatasourceId() ?? 0]);
+  readonly starters = computed(() => {
+    const own = this.schema() ? starterQuestions(this.schema()) : [];
+    return own.length ? own : STARTERS[this.activeDatasource()?.type ?? 'GENERAL'];
+  });
+  /** What the chosen datasource has in it, biggest first. */
+  readonly contents = computed(() => {
+    const models = [...(this.schema()?.models ?? [])].sort((a, b) => (b.rowEstimate ?? 0) - (a.rowEstimate ?? 0));
+    if (!models.length) return null;
+    const shown = models.slice(0, MAX_CONTENTS).map((m) => ({ name: m.name.replace(/_/g, ' '), rows: m.rowEstimate ? `about ${m.rowEstimate.toLocaleString()}` : '' }));
+    return { shown, more: models.length - shown.length };
+  });
   /** The mode selector: General Chat first, then every connected datasource. */
   readonly modeOptions = computed(() => [
     { id: GENERAL_CHAT, name: 'General Chat', type: null as string | null },
@@ -110,48 +129,65 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   private turn?: Subscription;
   private routeSub?: Subscription;
+  private newChatSub?: Subscription;
 
   readonly formatValue = formatValue;
+  readonly formatHeadline = formatHeadline;
   readonly isNumericColumn = isNumericColumn;
+
+  constructor() {
+    effect(() => {
+      const source = this.activeDatasource();
+      if (!source || source.status !== 'CONNECTED' || this.messages().length || untracked(this.schemas)[source.id]) return;
+      this.datasourceApi.schema(source.id).subscribe({
+        next: (schema) => this.schemas.update((all) => ({ ...all, [source.id]: schema })),
+        error: () => undefined, // the general suggestions stand in
+      });
+    });
+  }
 
   ngOnInit(): void {
     this.datasourceApi.list().subscribe({
       next: (list) => {
         this.datasources.set(list);
-        // General Chat is the default; a link from the Datasources page can pre-select one.
-        if (!this.selectedDatasourceId() && !this.conversationId()) {
-          const wanted = Number(this.route.snapshot.queryParamMap.get('datasourceId'));
-          const pick = list.find((d) => d.id === wanted && d.status === 'CONNECTED');
-          if (pick) this.selectedDatasourceId.set(pick.id);
-        }
+        this.datasourcesLoaded.set(true);
+        if (!this.conversationId()) this.pickSource();
       },
       error: (err) => this.toast.add({ severity: 'error', summary: 'Could not load datasources', detail: messageOf(err) }),
     });
-    this.loadConversations();
+    this.newChatSub = this.store.startNew.subscribe(() => {
+      this.stop();
+      this.reset();
+    });
     // The conversation id lives on the child route; read it on every navigation.
     this.routeSub = this.router.events.pipe(filter((e) => e instanceof NavigationEnd), startWith(null)).subscribe(() => {
       const id = Number(this.route.snapshot.firstChild?.paramMap.get('id'));
       if (id && id !== this.conversationId()) this.open(id);
-      if (!id && this.conversationId() && !this.sending()) this.reset();
+      if (!id && !this.conversationId() && this.route.snapshot.queryParamMap.has('datasourceId') && this.datasourcesLoaded()) this.pickSource();
+      if (!id && this.conversationId()) {
+        this.stop();
+        this.reset();
+      }
     });
   }
 
   ngOnDestroy(): void {
     this.turn?.unsubscribe();
     this.routeSub?.unsubscribe();
+    this.newChatSub?.unsubscribe();
   }
 
-  loadConversations(): void {
-    this.chat.conversations().subscribe({ next: (list) => this.conversations.set(list) });
-  }
-
-  newChat(): void {
-    this.stop();
-    this.router.navigate(['/chat']);
-    this.reset();
+  /** A linked datasource, else the last one used, else the first connected; General Chat when there is none. */
+  private pickSource(): void {
+    const linked = this.route.snapshot.queryParamMap.get('datasourceId');
+    const wanted = linked ?? localStorage.getItem(SOURCE_KEY);
+    if (wanted === String(GENERAL_CHAT)) return this.selectedDatasourceId.set(null);
+    const connected = this.connected();
+    this.selectedDatasourceId.set((connected.find((d) => String(d.id) === wanted) ?? connected[0])?.id ?? null);
   }
 
   private reset(): void {
+    this.pickSource();
     this.conversationId.set(null);
     this.messages.set([]);
     this.pins.set(new Map());
@@ -274,7 +310,7 @@ export class ChatComponent implements OnInit, OnDestroy {
             if (!conversationId) {
               this.conversationId.set(event.conversationId);
               this.router.navigate(['/chat', event.conversationId], { replaceUrl: true });
-              this.loadConversations();
+              this.store.load();
             }
             break;
           case 'step':
@@ -288,8 +324,8 @@ export class ChatComponent implements OnInit, OnDestroy {
             patch((m) => ({ ...m, content: { message: '' } }));
             break;
           case 'done':
-            patch(() => ({ id: event.messageId, role: 'ASSISTANT', content: event.response, toolCalls: event.toolCalls }));
-            this.loadConversations();
+            patch(() => ({ id: event.messageId, role: 'ASSISTANT', content: event.response, toolCalls: event.toolCalls, createdAt: new Date().toISOString() }));
+            this.store.load();
             this.scrollToEnd();
             break;
           case 'error':
@@ -328,38 +364,6 @@ export class ChatComponent implements OnInit, OnDestroy {
     }
   }
 
-  startRename(c: ConversationSummary, event: Event): void {
-    event.stopPropagation();
-    this.renamingId.set(c.id);
-    this.renameText = c.title;
-  }
-
-  saveRename(c: ConversationSummary): void {
-    const title = this.renameText.trim();
-    this.renamingId.set(null);
-    if (!title || title === c.title) return;
-    this.chat.rename(c.id, title).subscribe({ next: () => this.loadConversations() });
-  }
-
-  remove(c: ConversationSummary, event: Event): void {
-    event.stopPropagation();
-    this.confirm.confirm({
-      header: 'Delete this conversation?',
-      message: `"${c.title}" and its answers will be removed.`,
-      acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
-      acceptButtonStyleClass: 'p-button-danger',
-      rejectButtonStyleClass: 'p-button-text',
-      accept: () =>
-        this.chat.remove(c.id).subscribe({
-          next: () => {
-            if (this.conversationId() === c.id) this.newChat();
-            this.loadConversations();
-          },
-        }),
-    });
-  }
-
   blocks(message: ChatMessage, index: number): AnswerBlock[] {
     const { charts = [], tables = [] } = message.content;
     const charted = new Set(charts.map((c) => c.resultId).filter(Boolean));
@@ -374,24 +378,21 @@ export class ChatComponent implements OnInit, OnDestroy {
     ];
   }
 
-  toggleTable(key: string): void {
-    this.showTable.update((state) => ({ ...state, [key]: !state[key] }));
-  }
-
-  toggleSql(key: string): void {
-    this.openSql.update((state) => ({ ...state, [key]: !state[key] }));
+  setTable(key: string, shown: boolean): void {
+    this.showTable.update((state) => ({ ...state, [key]: shown }));
   }
 
   stepLabel(step: ChatToolCall): string {
     if (step.status === 'RUNNING') return STEP_RUNNING[step.toolName] ?? 'Working…';
     const base = STEP_LABELS[step.toolName] ?? step.toolName;
-    if (step.status === 'FAILURE') return `${base} — failed, retrying`;
-    if (step.toolName === 'datasource_run_query' && step.rowCount != null) return `${base} — ${step.rowCount} row${step.rowCount === 1 ? '' : 's'}`;
+    if (step.status === 'FAILURE') return `${base}, which failed. Trying again`;
+    if (step.toolName === 'datasource_run_query' && step.rowCount != null) return `${base}, ${step.rowCount} row${step.rowCount === 1 ? '' : 's'}`;
     return base;
   }
 
   setMode(value: number | null): void {
     this.selectedDatasourceId.set(value ? value : null);
+    localStorage.setItem(SOURCE_KEY, String(value ?? GENERAL_CHAT));
   }
 
   textBlocks(text: string): MarkdownBlock[] {
@@ -414,18 +415,6 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   modeName(datasourceId: number | null | undefined): string {
     return datasourceId ? this.datasourceName(datasourceId) || 'a datasource' : 'General Chat';
-  }
-
-  paragraphs(text: string): string[] {
-    return text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
-  }
-
-  isBullet(line: string): boolean {
-    return /^\s*([-*•]|\d+[.)])\s+/.test(line);
-  }
-
-  stripBullet(line: string): string {
-    return line.replace(/^\s*([-*•]|\d+[.)])\s+/, '');
   }
 
   copy(text: string): void {

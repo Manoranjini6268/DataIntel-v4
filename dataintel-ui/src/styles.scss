@@ -1,23 +1,72 @@
+/* Colours by role. Dark values are chosen for the dark surface, not inverted. */
 :root {
-  --di-blue: #2f6bff;
-  --di-blue-hover: #1f58e6;
-  --di-bg: #f6f8fb;
+  color-scheme: light;
+  --di-bg: #edf0f9;
   --di-surface: #ffffff;
-  --di-border: #e3e8ef;
-  --di-text: #1f2937;
-  --di-muted: #6b7280;
-  --di-danger: #d64545;
-  --di-success: #2e9d62;
+  --di-raised: #ffffff;
+  --di-hover: rgb(38 58 120 / .06);
+  --di-selected: rgb(38 58 120 / .11);
+  --di-border: #dfe4ef;
+  --di-border-strong: #c3cbdc;
+  --di-text: #0e1726;
+  --di-muted: #526075;
+  --di-faint: #5f6c81;
 
-  --di-ink: #0f1b2d;
-  --di-navy: #0f1e33;
-  --di-accent: #2f6bff;
-  --di-accent-hover: #1f58e6;
-  --di-accent-text: #1f58e6;
-  --di-accent-ring: rgb(47 107 255 / .18);
-  --di-border-strong: #cfd7e3;
-  --di-danger-text: #b42f2f;
-  --di-success-text: #1c7a48;
+  --di-accent: #2456e6;
+  --di-accent-hover: #1c47c4;
+  --di-accent-text: #2456e6;
+  --di-accent-soft: #e9efff;
+  --di-accent-ring: rgb(36 86 230 / .2);
+
+  --di-danger-text: #c2323d;
+  --di-danger-soft: #fdeeef;
+  --di-success-text: #0b7a53;
+  --di-success-soft: #e4f5ee;
+  --di-warning-text: #8f5400;
+  --di-warning-soft: #fdf3e0;
+
+  /* Floating layers only; the page itself is separated by hairlines. */
+  --di-shadow: 0 0 0 1px rgb(14 23 38 / .06), 0 12px 32px -8px rgb(14 23 38 / .2);
+  --di-scrim: rgb(14 23 38 / .4);
+
+  /* Series colours, in a fixed order checked for colour-blind separation. Chart code reads them. */
+  --di-series: #2456e6, #f47230, #00b894, #f2a600, #ee7fac, #008a17, #6a4ce2, #ec4647;
+
+  --di-font: 'Geist Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --di-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --di-ease: cubic-bezier(.2, 0, 0, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --di-bg: #080c18;
+  --di-surface: #101728;
+  --di-raised: #182138;
+  --di-hover: rgb(150 172 255 / .08);
+  --di-selected: rgb(150 172 255 / .15);
+  --di-border: #223047;
+  --di-border-strong: #3a4a63;
+  --di-text: #e8ecf3;
+  --di-muted: #9aa7ba;
+  --di-faint: #8794a8;
+
+  --di-accent: #3b6bf5;
+  --di-accent-hover: #4f7bf7;
+  --di-accent-text: #7da2ff;
+  --di-accent-soft: #1a2a52;
+  --di-accent-ring: rgb(125 162 255 / .28);
+
+  --di-danger-text: #ff7a82;
+  --di-danger-soft: #331b24;
+  --di-success-text: #3ccb92;
+  --di-success-soft: #12302a;
+  --di-warning-text: #f0b24a;
+  --di-warning-soft: #302616;
+
+  --di-shadow: 0 0 0 1px rgb(255 255 255 / .07), 0 16px 40px -8px rgb(0 0 0 / .6);
+  --di-scrim: rgb(3 6 12 / .66);
+
+  --di-series: #4d7df7, #e76624, #00a888, #d28e05, #e24d8b, #0aac23, #9887ef, #eb6263;
 }
 
 * { box-sizing: border-box; }
@@ -25,15 +74,49 @@
 html, body {
   height: 100%;
   margin: 0;
-  font-family: 'Inter Variable', Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-family: var(--di-font);
   font-size: 14px;
+  line-height: 1.45;
   color: var(--di-text);
   background: var(--di-bg);
+  -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3 { margin: 0; font-weight: 600; }
+h1 { font-size: 22px; line-height: 1.25; letter-spacing: -.02em; }
+code, pre { font-family: var(--di-mono); }
 .muted { color: var(--di-muted); }
-.error-text { color: var(--di-danger); }
+.error-text { color: var(--di-danger-text); }
+:focus-visible { outline: 2px solid var(--di-accent-text); outline-offset: 2px; }
+
+::selection { background: var(--di-accent); color: #fff; }
+* { scrollbar-width: thin; scrollbar-color: var(--di-border-strong) transparent; }
+lucide-icon { display: inline-flex; flex: none; }
+
+/* Buttons say what they do in the interface's own weight, and answer a press. */
+.p-button { transition: background-color .12s, border-color .12s, color .12s, transform .12s var(--di-ease); }
+.p-button .p-button-label { font-weight: 500; }
+.p-button:not(:disabled):active, .icon-btn:active, .press:active { transform: scale(.97); }
+.p-button.p-button-secondary.p-button-outlined, .p-button.p-button-secondary.p-button-text { color: var(--di-text); }
+.p-button.p-button-secondary.p-button-outlined { border-color: var(--di-border-strong); }
+.p-button:not(.p-button-text, .p-button-outlined, .p-button-loading):disabled { opacity: 1; color: var(--di-faint); background: var(--di-hover); border-color: transparent; }
+
+/* Holds the place of content on its way; only shown when the wait is long enough to notice. */
+.skeleton { border-radius: 6px; background: var(--di-hover); animation: di-pulse 1.4s ease-in-out .15s infinite both; }
+@keyframes di-pulse { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
+
+/* Small square buttons that hold one icon. */
+.icon-btn {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px;
+  background: none; color: var(--di-muted); cursor: pointer; transition: background .12s, color .12s;
+}
+.icon-btn:hover, .icon-btn.on { background: var(--di-hover); color: var(--di-text); }
+.icon-btn.danger:hover { color: var(--di-danger-text); }
+@media (pointer: coarse) { .icon-btn { width: 40px; height: 40px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
 
 /* While a dashboard chart is being resized the cursor holds its shape everywhere, and text is not selected. */
 body.di-resizing { user-select: none; }

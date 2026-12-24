@@ -33,7 +33,7 @@
     }
 
     @if (loading()) {
-      <p class="muted">Loading…</p>
+      <div class="skeleton loading" role="status" aria-label="Loading"></div>
     } @else if (loadError()) {
       <p class="error-text" role="alert">{{ loadError() }}</p>
       <p-button label="Try again" severity="secondary" [outlined]="true" (onClick)="load()" />
@@ -46,7 +46,7 @@
               <span class="avatar pending" aria-hidden="true">{{ i.email[0].toUpperCase() }}</span>
               <div class="who">
                 <strong>{{ i.email }}</strong>
-                <span [class]="i.expired ? 'error-text' : 'muted'">{{ labels[i.role] }} · {{ i.expired ? 'expired' : 'expires' }} {{ i.expiresAt | date: 'MMM d' }} · invited by {{ i.invitedBy }}</span>
+                <span [class]="i.expired ? 'error-text' : 'muted'">{{ labels[i.role] }}, invited by {{ i.invitedBy }}. {{ i.expired ? 'Expired' : 'Expires' }} {{ i.expiresAt | date: 'MMM d' }}</span>
               </div>
               <p-button label="Resend" size="small" severity="secondary" [text]="true" [loading]="busy() === 'i' + i.id" [ariaLabel]="'Resend the invitation to ' + i.email" (onClick)="resend(i)" />
               <p-button label="Withdraw" size="small" severity="danger" [text]="true" [disabled]="busy() === 'i' + i.id" [ariaLabel]="'Withdraw the invitation to ' + i.email" (onClick)="withdraw(i)" />

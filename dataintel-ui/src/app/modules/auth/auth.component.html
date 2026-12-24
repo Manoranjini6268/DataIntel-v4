@@ -32,13 +32,12 @@
         <p class="switch">
           @if (resendIn() > 0) { <span>Resend the code in {{ resendIn() }}s</span> }
           @else { <button type="button" class="link" [disabled]="busy()" (click)="resend()">Resend the code</button> }
-          <span aria-hidden="true">·</span>
           <button type="button" class="link" (click)="startOver()">Use a different email</button>
         </p>
       } @else {
-        <h1>{{ mode() === 'register' ? 'Create your account' : mode() === 'forgot' ? 'Reset your password' : 'Welcome back' }}</h1>
+        <h1>{{ mode() === 'register' ? 'Create your account' : mode() === 'forgot' ? 'Reset your password' : 'Log in to DataIntel' }}</h1>
         <p class="lead">
-          {{ mode() === 'register' ? 'Connect your data and get answers you can check.' : mode() === 'forgot' ? 'We will email you a code to choose a new one.' : 'Log in to your workspace.' }}
+          {{ mode() === 'register' ? 'Connect your data and get answers you can check.' : mode() === 'forgot' ? 'We will email you a code to choose a new one.' : 'Your chats and dashboards are where you left them.' }}
         </p>
         <form (ngSubmit)="submit()" novalidate>
           @if (mode() === 'register') {
@@ -100,7 +99,7 @@
 FROM orders
 GROUP BY channel
 ORDER BY revenue DESC</pre>
-        <p class="proof"><lucide-icon name="circle-check-big" [size]="14" /> Read-only query, checked before it ran</p>
+        <p class="proof"><span><lucide-icon name="database" [size]="14" /> Demo shop</span><span>1 query</span><span>4 rows</span><span>Read only</span></p>
       </div>
       <p class="caption">Sample data</p>
     </div>

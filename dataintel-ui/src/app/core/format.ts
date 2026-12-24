@@ -13,6 +13,11 @@ export function formatValue(value: unknown, semanticType?: string): string {
   return String(value);
 }
 
+/** A headline figure: past a thousand, cents only get in the way. */
+export function formatHeadline(value: unknown, semanticType?: string): string {
+  return typeof value === 'number' && Math.abs(value) >= 1000 && semanticType !== 'Percentage' ? Math.round(value).toLocaleString() : formatValue(value, semanticType);
+}
+
 export function isNumericColumn(semanticType?: string, field = ''): boolean {
   return ['Quantity', 'Count', 'Amount', 'Percentage', 'Number'].includes(semanticType ?? '') || AMOUNT.test(field);
 }

@@ -64,6 +64,8 @@ export interface ChatToolCall {
   rowCount?: number;
   error?: string;
   durationMs?: number;
+  /** The query hit the row limit, so its result is not complete. */
+  truncated?: boolean;
 }
 
 export interface ChatColumn {

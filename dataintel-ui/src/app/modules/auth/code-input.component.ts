@@ -24,7 +24,7 @@ const LENGTH = 6;
       font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; transition: border-color .15s, box-shadow .15s; }
     .cell:nth-of-type(3) { margin-right: 6px; }
     .focused .current { border-color: var(--di-accent); box-shadow: 0 0 0 3px var(--di-accent-ring); }
-    .invalid .cell { border-color: var(--di-danger); }
+    .invalid .cell { border-color: var(--di-danger-text); }
     @media (max-width: 420px) { .cells { gap: 6px; } .cell { height: 50px; font-size: 20px; } }
   `,
 })

@@ -1,0 +1,53 @@
+@if (auth.user(); as user) {
+  <div class="top">
+    <button type="button" class="workspace" aria-haspopup="menu" [title]="user.workspace.name" [attr.aria-label]="'Workspace: ' + user.workspace.name" (click)="workspaceMenu.toggle($event)">
+      <span class="tile" aria-hidden="true">{{ workspaceInitial() }}</span>
+      <span class="name">{{ user.workspace.name }}</span>
+      <lucide-icon class="wide" name="chevrons-up-down" [size]="14" />
+    </button>
+    <button type="button" class="icon-btn collapse" [title]="slim() ? 'Expand sidebar' : 'Collapse sidebar'" [attr.aria-expanded]="!slim()" (click)="toggleSlim.emit()">
+      <lucide-icon name="panel-left" [size]="16" />
+    </button>
+  </div>
+
+  <nav aria-label="Main">
+    <button type="button" class="item" title="New chat" (click)="newChat()"><lucide-icon name="square-pen" [size]="16" /><span>New chat</span></button>
+    <button type="button" class="item" title="Search" (click)="search.emit()"><lucide-icon name="search" [size]="16" /><span>Search</span><kbd>{{ shortcut }}</kbd></button>
+    <a class="item" routerLink="/dashboards" routerLinkActive="active" ariaCurrentWhenActive="page" title="Dashboards" (click)="navigated.emit()"><lucide-icon name="layout-dashboard" [size]="16" /><span>Dashboards</span></a>
+    <a class="item" routerLink="/datasources" routerLinkActive="active" ariaCurrentWhenActive="page" title="Datasources" (click)="navigated.emit()"><lucide-icon name="database" [size]="16" /><span>Datasources</span></a>
+    <a class="item" routerLink="/team" routerLinkActive="active" ariaCurrentWhenActive="page" title="Team" (click)="navigated.emit()"><lucide-icon name="users" [size]="16" /><span>Team</span></a>
+  </nav>
+
+  <div class="chats">
+    @for (g of chats.groups(); track g.label) {
+      <h2>{{ g.label }}</h2>
+      @for (c of g.items; track c.id) {
+        @if (renamingId() === c.id) {
+          <input class="rename" [(ngModel)]="renameText" aria-label="Chat name" maxlength="120" (keydown.enter)="saveRename(c)"
+            (keydown.escape)="renamingId.set(null)" (blur)="saveRename(c)" appAutofocus />
+        } @else {
+          <div class="chat">
+            <a [routerLink]="['/chat', c.id]" routerLinkActive="active" ariaCurrentWhenActive="page" [title]="c.title" (click)="navigated.emit()">{{ c.title }}</a>
+            <button type="button" class="icon-btn" aria-haspopup="menu" [attr.aria-label]="'Options for ' + c.title" (click)="openChatMenu($event, c)"><lucide-icon name="ellipsis" [size]="15" /></button>
+          </div>
+        }
+      }
+    } @empty {
+      @if (chats.loaded()) { <p class="none">Your chats will appear here. Only you can see them.</p> }
+    }
+  </div>
+
+  <button type="button" class="account" aria-haspopup="menu" [title]="user.name" [attr.aria-label]="'Account menu for ' + user.name" (click)="accountMenu.toggle($event)">
+    <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+    <span class="name">{{ user.name }}</span>
+  </button>
+
+  <p-menu #workspaceMenu [popup]="true" [model]="workspaceItems()" appendTo="body" />
+  <p-menu #chatMenu [popup]="true" [model]="chatItems" appendTo="body" />
+  <p-menu #accountMenu [popup]="true" [model]="accountItems" appendTo="body" [style]="{ width: '272px' }">
+    <ng-template #start>
+      <div class="who"><strong>{{ user.name }}</strong><span>{{ user.email }}</span><span>{{ roles[user.role] }} in {{ user.workspace.name }}</span></div>
+      <div class="theme"><app-theme-picker /></div>
+    </ng-template>
+  </p-menu>
+}
