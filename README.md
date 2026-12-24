@@ -58,6 +58,22 @@ This creates the `dataintel_sample` database and a MySQL login that can only rea
 
 If the sample database is on localhost or a private network, the engine also needs `ENGINE_ALLOW_PRIVATE_HOSTS=true`.
 
+### Token usage and cost
+
+DataIntel can send the tokens of every model call to [Langfuse](https://langfuse.com/self-hosting/deployment/docker-compose), which works out what each answer, conversation, user and workspace costs.
+
+1. In your Langfuse (`http://localhost:3100` here), create a project for DataIntel alone, then create an API key in its settings.
+2. Put both keys in `dataintel-api/.env` as `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY`.
+3. Check the keys and add the model's price if Langfuse does not know it:
+
+```powershell
+cd dataintel-api; npm run langfuse:setup
+```
+
+4. Restart the API.
+
+Users, workspaces and conversations appear as ids, such as `user-42`. Questions, answers, queries and rows are not recorded unless `LANGFUSE_RECORD_CONTENT=true`, which is meant for debugging. Prices are those of the day an answer was given; when OpenAI changes them, update the model in Langfuse. Chat keeps working when Langfuse is down, but those answers may not be counted.
+
 ## Tests
 
 ```powershell
