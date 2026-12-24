@@ -56,12 +56,12 @@ export class SessionService {
     const now = new Date();
     const session = await this.sessions.findOne({ where: { tokenHash: hashToken(token), revokedAt: IsNull(), expiresAt: MoreThan(now) } });
     if (!session) return null;
-    const member = await this.members.findOne({ where: { userId: session.userId, tenantId: session.tenantId } });
+    const member = await this.members.findOne({ where: { userId: session.userId, tenantId: session.tenantId }, relations: { tenant: true } });
     if (!member) return null;
     if (now.getTime() - session.lastSeenAt.getTime() > TOUCH_MS) {
       await this.sessions.update({ id: session.id }, { lastSeenAt: now, ip: req.ip ?? '' });
     }
-    return { sessionId: session.id, userId: session.userId, tenantId: session.tenantId, role: member.role };
+    return { sessionId: session.id, userId: session.userId, tenantId: session.tenantId, role: member.role, sample: member.tenant!.isSample };
   }
 
   /** The workspace the user last worked in, on any browser. */

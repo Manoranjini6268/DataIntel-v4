@@ -1,12 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Req, Res } from '@nestjs/common';
+import { applyDecorators, Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Req, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
-import { AuthContext, CurrentAuth, Public, Roles } from '../../common/auth/auth-context';
+import { AuthContext, CurrentAuth, NotInSample, Public, Roles } from '../../common/auth/auth-context';
 import { WorkspaceRole } from '../../models/entities/workspace-member.entity';
 import { InviteDto, InviteTokenDto, JoinDto, MemberRoleDto, SwitchWorkspaceDto, WorkspaceNameDto } from './dtos/workspace.dto';
 import { WorkspaceService } from './workspace.service';
 
-const CanManage = () => Roles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN);
+const CanManage = () => applyDecorators(Roles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN), NotInSample());
 
 @ApiTags('Workspace')
 @Controller('workspace')

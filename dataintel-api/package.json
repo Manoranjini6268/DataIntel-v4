@@ -12,7 +12,7 @@
     "test": "jest",
     "test:int": "jest --testRegex \\.int-spec\\.ts$ --maxWorkers=2 --forceExit",
     "type-check": "tsc --noEmit",
-    "seed:demo": "node -r ts-node/register -r tsconfig-paths/register scripts/seed-demo-data.ts"
+    "sample:setup": "ts-node src/features/sample/setup-sample.ts"
   },
   "dependencies": {
     "@elastic/elasticsearch": "^7.17.0",

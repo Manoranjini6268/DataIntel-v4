@@ -8,6 +8,8 @@ export interface AuthContext {
   userId: number;
   tenantId: number;
   role: WorkspaceRole;
+  /** They are in the made-up sample workspace. */
+  sample: boolean;
 }
 
 export interface AuthRequest extends Request {
@@ -16,11 +18,15 @@ export interface AuthRequest extends Request {
 
 export const IS_PUBLIC = 'auth:public';
 export const ROLES = 'auth:roles';
+export const NOT_IN_SAMPLE = 'auth:not-in-sample';
 
 /** Reachable without a session. Every other route needs one. */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
 /** Only these workspace roles may call the route. */
 export const Roles = (...roles: WorkspaceRole[]) => SetMetadata(ROLES, roles);
+
+/** Not in the sample workspace, whose data is ours and which nobody else can join. */
+export const NotInSample = () => SetMetadata(NOT_IN_SAMPLE, true);
 
 export function authOf(req: AuthRequest): AuthContext {
   // Reached only if a public route asks for a user: refuse rather than guess a tenant.

@@ -13,6 +13,10 @@ export class Tenant {
   @Column({ type: 'varchar', length: 120 })
   name: string;
 
+  /** The made-up shop someone is trying out, private to them. See features/sample. */
+  @Column({ name: 'is_sample', type: 'boolean', default: false })
+  isSample: boolean;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;
 }

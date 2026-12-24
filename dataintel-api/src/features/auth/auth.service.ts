@@ -133,8 +133,8 @@ export class AuthService {
       name: member.user!.name,
       email: member.user!.email,
       role: member.role,
-      workspace: { id: member.tenantId, name: member.tenant!.name },
-      workspaces: memberships.map((m) => ({ id: m.tenantId, name: m.tenant!.name })),
+      workspace: workspaceOf(member),
+      workspaces: memberships.map(workspaceOf),
     };
   }
 
@@ -186,8 +186,9 @@ export class AuthService {
   }
 
   /** For someone who joined by invitation and has since left: they keep their account, so they get a workspace of their own. */
-  private ownWorkspace(user: Pick<User, 'id' | 'name'>): Promise<WorkspaceMember> {
+  ownWorkspace(userId: number): Promise<WorkspaceMember> {
     return this.db.transaction(async (manager) => {
+      const user = await manager.findOneByOrFail(User, { id: userId });
       const tenant = await manager.save(manager.create(Tenant, { name: `${user.name.split(/\s+/)[0]}'s workspace`.slice(0, 120) }));
       return manager.save(manager.create(WorkspaceMember, { tenantId: tenant.id, userId: user.id, role: WorkspaceRole.OWNER, createdAt: new Date() }));
     });
@@ -197,13 +198,15 @@ export class AuthService {
   async signIn(req: Request, res: Response, user: Pick<User, 'id' | 'email' | 'name'>, action: string) {
     const memberships = await this.members.find({ where: { userId: user.id }, order: { id: 'ASC' } });
     const last = await this.sessions.lastTenant(user.id);
-    const member = memberships.find((m) => m.tenantId === last) ?? memberships[0] ?? (await this.ownWorkspace(user));
+    const member = memberships.find((m) => m.tenantId === last) ?? memberships[0] ?? (await this.ownWorkspace(user.id));
     const { newDevice } = await this.sessions.start(req, res, user.id, member.tenantId);
     await this.audit.record(action, { tenantId: member.tenantId, userId: user.id, ip: req.ip });
     if (newDevice) this.mail.sendInBackground(user.email, newDeviceMail(describeDevice(req.headers['user-agent'] ?? ''), req.ip ?? '', new Date()));
     return this.me({ userId: user.id, tenantId: member.tenantId });
   }
 }
+
+const workspaceOf = (m: WorkspaceMember) => ({ id: m.tenantId, name: m.tenant!.name, sample: m.tenant!.isSample });
 
 const reply = (challengeId: string): ChallengeReply => ({ challengeId, resendAfterSeconds: RESEND_AFTER_MS / 1000 });
 

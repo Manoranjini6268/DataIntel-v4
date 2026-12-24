@@ -1,12 +1,16 @@
-import { Body, Controller, Delete, Get, Param, ParseBoolPipe, ParseIntPipe, Patch, Post, Query, DefaultValuePipe } from '@nestjs/common';
+import { applyDecorators, Body, Controller, Delete, Get, Param, ParseBoolPipe, ParseIntPipe, Patch, Post, Query, DefaultValuePipe } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DatasourceService } from './datasource.service';
-import { AuthContext, CurrentAuth, Roles, TenantId } from '../../common/auth/auth-context';
+import { AuthContext, CurrentAuth, NotInSample, Roles, TenantId } from '../../common/auth/auth-context';
+import { Datasource } from '../../models/entities/datasource.entity';
 import { WorkspaceRole } from '../../models/entities/workspace-member.entity';
 import { CreateDatasourceDto, TestConnectionDto, UpdateDatasourceDto } from './dtos/datasource.dto';
 
 /** Members ask questions of a datasource; owners and admins manage them. */
-const CanManage = () => Roles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN);
+const CanManage = () => applyDecorators(Roles(WorkspaceRole.OWNER, WorkspaceRole.ADMIN), NotInSample());
+
+/** The sample runs on our own server, whose address is nobody else's business. */
+const withoutAddress = (d: Datasource) => ({ ...d, host: '', port: null, databaseName: null, username: null, lastError: null });
 
 @ApiTags('Datasources')
 @Controller('datasources')
@@ -15,8 +19,9 @@ export class DatasourceController {
 
   @Get()
   @ApiOperation({ summary: 'List datasources' })
-  list(@TenantId() tenantId: number) {
-    return this.datasources.list(tenantId);
+  async list(@CurrentAuth() auth: AuthContext) {
+    const list = await this.datasources.list(auth.tenantId);
+    return auth.sample ? list.map(withoutAddress) : list;
   }
 
   @CanManage()
@@ -34,8 +39,9 @@ export class DatasourceController {
   }
 
   @Get(':id')
-  get(@TenantId() tenantId: number, @Param('id', ParseIntPipe) id: number) {
-    return this.datasources.get(tenantId, id);
+  async get(@CurrentAuth() auth: AuthContext, @Param('id', ParseIntPipe) id: number) {
+    const datasource = await this.datasources.get(auth.tenantId, id);
+    return auth.sample ? withoutAddress(datasource) : datasource;
   }
 
   @CanManage()

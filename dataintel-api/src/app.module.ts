@@ -20,6 +20,8 @@ import { EngineModule } from './features/engine/engine.module';
 import { AuthModule } from './features/auth/auth.module';
 import { Accounts1766570000000 } from './database/migrations/1766570000000-Accounts';
 import { Invites1766580000000 } from './database/migrations/1766580000000-Invites';
+import { SampleWorkspace1766590000000 } from './database/migrations/1766590000000-SampleWorkspace';
+import { SampleModule } from './features/sample/sample.module';
 import { WorkspaceInvite } from './models/entities/workspace-invite.entity';
 import { WorkspaceModule } from './features/workspace/workspace.module';
 import { User } from './models/entities/user.entity';
@@ -42,7 +44,7 @@ import { AuditEvent } from './models/entities/audit-event.entity';
         entities: [Tenant, Datasource, ChatConversation, ChatMessage, Dashboard, DashboardChart, User, WorkspaceMember, AuthSession, AuthChallenge, AuditEvent, WorkspaceInvite],
         // Schema changes go through migrations, never synchronize: a column renamed in an
         // entity would otherwise drop the data behind it.
-        migrations: [Init1765350000000, Dashboards1765360000000, DashboardChartSize1765370000000, DashboardChartPlacement1765380000000, GeneralChat1765390000000, Accounts1766570000000, Invites1766580000000],
+        migrations: [Init1765350000000, Dashboards1765360000000, DashboardChartSize1765370000000, DashboardChartPlacement1765380000000, GeneralChat1765390000000, Accounts1766570000000, Invites1766580000000, SampleWorkspace1766590000000],
         migrationsRun: true,
         synchronize: false,
         timezone: 'Z',
@@ -54,6 +56,7 @@ import { AuditEvent } from './models/entities/audit-event.entity';
     DatasourceModule,
     ChatModule,
     DashboardModule,
+    SampleModule,
   ],
   controllers: [HealthController],
 })

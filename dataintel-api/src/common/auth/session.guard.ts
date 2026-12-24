@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { WorkspaceRole } from '../../models/entities/workspace-member.entity';
 import { SessionService } from '../../features/auth/session.service';
 import { allowedOrigins } from '../config';
-import { AuthRequest, IS_PUBLIC, ROLES } from './auth-context';
+import { AuthRequest, IS_PUBLIC, NOT_IN_SAMPLE, ROLES } from './auth-context';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -33,6 +33,9 @@ export class SessionGuard implements CanActivate {
     const roles = this.reflector.getAllAndOverride<WorkspaceRole[]>(ROLES, targets);
     if (roles && !roles.includes(auth.role)) {
       throw new ForbiddenException({ code: 'ERR_FORBIDDEN', message: 'Only a workspace owner or admin can do this.' });
+    }
+    if (auth.sample && this.reflector.getAllAndOverride<boolean>(NOT_IN_SAMPLE, targets)) {
+      throw new ForbiddenException({ code: 'ERR_SAMPLE', message: 'This is the sample workspace. Switch to your own to do this.' });
     }
     return true;
   }
