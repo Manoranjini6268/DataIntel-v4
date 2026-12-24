@@ -12,5 +12,6 @@ import { DashboardService } from './dashboard.service';
   imports: [TypeOrmModule.forFeature([Dashboard, DashboardChart, ChatMessage, ChatConversation])],
   controllers: [DashboardController],
   providers: [DashboardService, ChartCompilerService],
+  exports: [DashboardService],
 })
 export class DashboardModule {}

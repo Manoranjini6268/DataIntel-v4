@@ -2,7 +2,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -10,9 +10,9 @@ import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { PasswordModule } from 'primeng/password';
 import { SelectModule } from 'primeng/select';
-import { TagModule } from 'primeng/tag';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { LucideAngularModule } from 'lucide-angular';
+import { AuthService } from '@core/auth.service';
 import { DatasourceService } from '@core/datasource.service';
 import { ConnectionTestResult, Datasource, DatasourceForm, DatasourceType, Manifest } from '@core/models';
 
@@ -26,7 +26,7 @@ function blankForm(type: DatasourceType = 'MYSQL'): DatasourceForm {
   selector: 'app-datasources',
   imports: [
     FormsModule, DatePipe, DecimalPipe, ButtonModule, DialogModule, InputTextModule, InputNumberModule, PasswordModule,
-    SelectModule, TagModule, ToggleSwitchModule, LucideAngularModule,
+    SelectModule, ToggleSwitchModule, LucideAngularModule,
   ],
   templateUrl: './datasources.component.html',
   styleUrl: './datasources.component.scss',
@@ -36,6 +36,11 @@ export class DatasourcesComponent implements OnInit {
   private readonly toast = inject(MessageService);
   private readonly confirm = inject(ConfirmationService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly auth = inject(AuthService);
+  /** Owners and admins manage datasources; members ask questions of them. */
+  readonly canManage = this.auth.canManageData;
+  readonly inSample = this.auth.inSample;
 
   readonly datasources = signal<Datasource[]>([]);
   readonly loading = signal(true);
@@ -67,6 +72,11 @@ export class DatasourcesComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.has('add')) {
+      if (this.canManage()) this.openCreate();
+      // Used once, so a reload does not open it again.
+      void this.router.navigate([], { queryParams: {}, replaceUrl: true });
+    }
     this.load();
   }
 
@@ -132,6 +142,7 @@ export class DatasourcesComponent implements OnInit {
     }
     this.saving.set(true);
     this.formError.set(null);
+    const first = !this.editing && !this.datasources().length;
     const request = this.editing ? this.api.update(this.editing.id, this.form) : this.api.create(this.form);
     request.subscribe({
       next: (saved) => {
@@ -142,6 +153,8 @@ export class DatasourcesComponent implements OnInit {
             ? { severity: 'success', summary: `${saved.name} is connected` }
             : { severity: 'warn', summary: `${saved.name} was saved but could not connect`, detail: saved.lastError ?? '' },
         );
+        // The first one: go straight to what can be asked of it.
+        if (first && saved.status === 'CONNECTED') return this.chatWith(saved);
         this.load();
       },
       error: (err) => {
@@ -173,7 +186,7 @@ export class DatasourcesComponent implements OnInit {
   remove(ds: Datasource): void {
     this.confirm.confirm({
       header: `Delete ${ds.name}?`,
-      message: 'Its conversations are deleted with it. The database itself is not touched.',
+      message: 'Charts pinned from it are deleted with it. Chats stay, and the database itself is not touched.',
       acceptLabel: 'Delete',
       rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
@@ -211,8 +224,16 @@ export class DatasourcesComponent implements OnInit {
     this.router.navigate(['/chat'], { queryParams: { datasourceId: ds.id } });
   }
 
-  statusSeverity(ds: Datasource): 'success' | 'danger' | 'secondary' {
-    return ds.status === 'CONNECTED' ? 'success' : ds.status === 'FAILED' ? 'danger' : 'secondary';
+  readonly statusLabel: Record<Datasource['status'], string> = { CONNECTED: 'Connected', FAILED: 'Connection failed', UNTESTED: 'Not tested yet' };
+
+  /** What a database admin runs to give DataIntel a login that can only read. A bare underscore in a GRANT matches any character. */
+  readerSql(): string {
+    const database = this.form.databaseName.trim().replace(/`/g, '``').replace(/_/g, '\\_') || 'your_database';
+    return `CREATE USER 'dataintel_reader'@'%' IDENTIFIED BY 'choose-a-password';\nGRANT SELECT ON \`${database}\`.* TO 'dataintel_reader'@'%';`;
+  }
+
+  copyReaderSql(): void {
+    navigator.clipboard?.writeText(this.readerSql()).then(() => this.toast.add({ severity: 'info', summary: 'Copied', life: 1500 }));
   }
 
   private resetFormState(): void {

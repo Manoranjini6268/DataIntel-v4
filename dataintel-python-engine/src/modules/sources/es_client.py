@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 
 from src.common.exception.errors import ConnectionFailed, QueryFailed
+from src.modules.sources.host_policy import opener
 from src.modules.sources.entities import QueryResult, ResultColumn, SourceConfig
 
 #: Indices beyond this are listed by name only.
@@ -47,7 +48,7 @@ class EsClient:
         if self._auth:
             req.add_header("Authorization", self._auth)
         try:
-            with urllib.request.urlopen(req, timeout=timeout, context=self._ssl) as response:  # noqa: S310
+            with opener(self._ssl).open(req, timeout=timeout) as response:  # noqa: S310
                 return json.loads(response.read() or b"null")
         except urllib.error.HTTPError as err:
             payload = err.read().decode("utf-8", "replace")

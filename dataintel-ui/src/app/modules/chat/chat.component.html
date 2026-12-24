@@ -1,74 +1,9 @@
-<div class="chat">
-  <aside class="threads">
-    <p-button label="New chat" icon="pi pi-plus" styleClass="new-chat" (onClick)="newChat()" />
-    <div class="thread-list">
-      @for (c of conversations(); track c.id) {
-        <div class="thread" [class.active]="c.id === conversationId()" (click)="router.navigate(['/chat', c.id])">
-          @if (renamingId() === c.id) {
-            <input class="rename" [(ngModel)]="renameText" (click)="$event.stopPropagation()" (keydown.enter)="saveRename(c)"
-              (keydown.escape)="renamingId.set(null)" (blur)="saveRename(c)" appAutofocus />
-          } @else {
-            <div class="thread-text">
-              <span class="thread-title">{{ c.title }}</span>
-              <span class="thread-meta">{{ c.datasourceName ?? 'General Chat' }}</span>
-            </div>
-            <div class="thread-actions">
-              <button type="button" title="Rename" (click)="startRename(c, $event)"><lucide-icon name="pencil" [size]="13" /></button>
-              <button type="button" title="Delete" (click)="remove(c, $event)"><lucide-icon name="trash-2" [size]="13" /></button>
-            </div>
-          }
-        </div>
-      } @empty {
-        <p class="muted none">No conversations yet.</p>
-      }
-    </div>
-  </aside>
-
-  <section class="main">
-    <header class="bar">
-      <!-- Optional: General Chat unless a datasource is chosen; can change at any point in a conversation. -->
-      <p-select [options]="modeOptions()" optionLabel="name" optionValue="id" [ngModel]="modeValue()" (ngModelChange)="setMode($event)"
-        styleClass="ds-select" ariaLabel="Answer from" [disabled]="sending()">
-        <ng-template #selectedItem let-o>
-          <span class="mode-value">
-            <lucide-icon [name]="o.type ? 'database' : 'sparkles'" [size]="14" /> {{ o.name }}
-            @if (o.type) { <span class="muted">· {{ o.type === 'MYSQL' ? 'MySQL' : 'Elasticsearch' }}</span> }
-          </span>
-        </ng-template>
-        <ng-template #item let-o>
-          <span class="mode-value">
-            <lucide-icon [name]="o.type ? 'database' : 'sparkles'" [size]="14" /> {{ o.name }}
-            @if (o.type) { <span class="muted">· {{ o.type === 'MYSQL' ? 'MySQL' : 'Elasticsearch' }}</span> }
-            @else { <span class="muted">· no datasource</span> }
-          </span>
-        </ng-template>
-      </p-select>
-      @if (!connected().length && datasources().length === 0) {
-        <a class="muted connect-link" (click)="router.navigate(['/datasources'])">Connect a datasource to ask about your data</a>
-      }
-    </header>
-
+<section class="main" [class.home]="!messages().length && !loadingMessages()">
     <div class="scroller" #scroller>
       @if (loadingMessages()) {
-        <p class="muted center">Loading…</p>
+        <div class="messages" role="status" aria-label="Loading"><span class="skeleton ask"></span><span class="skeleton line"></span><span class="skeleton plot"></span></div>
       } @else if (!messages().length) {
-        <div class="welcome">
-          <lucide-icon name="sparkles" [size]="30" />
-          @if (activeDatasource(); as ds) {
-            <h2>Ask {{ ds.name }} a question</h2>
-            <p class="muted">The Datasource Agent reads the schema, writes and runs the query, and answers with charts and tables.</p>
-          } @else {
-            <h2>How can I help?</h2>
-            <p class="muted">
-              General Chat answers anything. To ask about your data, pick a MySQL or Elasticsearch datasource above.
-            </p>
-          }
-          <div class="chips">
-            @for (s of starters(); track s) {
-              <button type="button" class="chip" (click)="send(s)">{{ s }}</button>
-            }
-          </div>
-        </div>
+        <h1>{{ activeDatasource() ? 'What do you want to know about ' + activeDatasource()!.name + '?' : 'What do you want to know?' }}</h1>
       } @else {
         <div class="messages">
           @for (m of messages(); track $index; let i = $index) {
@@ -78,8 +13,8 @@
             @if (m.role === 'USER') {
               <div class="user-msg">{{ m.content.message }}</div>
             } @else {
-              <div class="answer" [class.failed]="m.content.error">
-                @if (m.toolCalls.length) {
+              <div class="answer" [class.failed]="m.content.error" [class.backed]="m.content.queries?.length">
+                @if (m.streaming && m.toolCalls.length) {
                   <ul class="steps">
                     @for (s of m.toolCalls; track s.id) {
                       <li [class]="s.status.toLowerCase()">
@@ -97,7 +32,7 @@
                 @if (m.content.message) {
                   <div class="text">
                     @if (m.content.error) { <lucide-icon name="circle-alert" [size]="15" /> }
-                    <ng-template #inline let-text>@for (seg of text | emphasis; track $index) { @if (seg.code) { <code>{{ seg.text }}</code> } @else if (seg.strong) { <strong>{{ seg.text }}</strong> } @else { {{ seg.text }} } }</ng-template>
+                    <ng-template #inline let-text>@for (seg of text | emphasis; track $index) { @if (seg.code) { <code>{{ seg.text }}</code> } @else if (seg.strong) { <strong>{{ seg.text }}</strong> } @else {<span>{{ seg.text }}</span>} }</ng-template>
                     @for (b of textBlocks(m.content.message); track $index) {
                       @switch (b.kind) {
                         @case ('code') {
@@ -123,37 +58,37 @@
                     @for (k of m.content.kpis; track k.field) {
                       <div class="kpi">
                         <span class="kpi-label">{{ k.label }}</span>
-                        <span class="kpi-value">{{ formatValue(k.value, k.semanticType) }}</span>
+                        <span class="kpi-value" [title]="formatValue(k.value, k.semanticType, k.unit)">{{ formatHeadline(k.value, k.semanticType, k.unit) }}</span>
                       </div>
                     }
                   </div>
                 }
 
                 @for (b of blocks(m, i); track b.key) {
-                  <div class="block">
+                  <section class="block">
                     <div class="block-head">
                       <span class="block-title">{{ b.chart?.title || b.table?.title || '' }}</span>
                       <span class="spacer"></span>
                       @if (b.chart && m.id != null && !m.streaming) {
                         @if (pinOf(m, b); as pin) {
-                          <button type="button" class="pin pinned" [title]="'Pinned to ' + pin.dashboardName + ' — click to unpin'" (click)="unpin(pin)">
+                          <button type="button" class="pin pinned" [title]="'Pinned to ' + pin.dashboardName + '. Click to unpin.'" (click)="unpin(pin)">
                             <lucide-icon name="pin" [size]="13" /> {{ pin.dashboardName }}
                           </button>
                         } @else {
-                          <button type="button" class="pin" title="Pin this chart to a dashboard" (click)="openPinMenu($event, m, b)">
+                          <button type="button" class="pin" aria-haspopup="menu" title="Pin this chart to a dashboard" (click)="openPinMenu($event, m, b)">
                             <lucide-icon name="pin" [size]="13" /> Pin
                           </button>
                         }
                       }
                       @if (b.chart && b.table) {
                         <div class="seg">
-                          <button type="button" [class.on]="!showTable()[b.key]" (click)="toggleTable(b.key)" title="Chart"><lucide-icon name="chart-column" [size]="14" /></button>
-                          <button type="button" [class.on]="showTable()[b.key]" (click)="toggleTable(b.key)" title="Table"><lucide-icon name="table-2" [size]="14" /></button>
+                          <button type="button" [class.on]="!showTable()[b.key]" (click)="setTable(b.key, false)" [attr.aria-pressed]="!showTable()[b.key]" title="Chart"><lucide-icon name="chart-column" [size]="14" /></button>
+                          <button type="button" [class.on]="showTable()[b.key]" (click)="setTable(b.key, true)" [attr.aria-pressed]="!!showTable()[b.key]" title="Table"><lucide-icon name="table-2" [size]="14" /></button>
                         </div>
                       }
                     </div>
                     @if (b.chart && !showTable()[b.key]) {
-                      <app-chat-chart [config]="b.chart.config" />
+                      <app-chat-chart [config]="b.chart.config" [label]="b.chart.title" [asOf]="m.createdAt" />
                     } @else if (b.table) {
                       <div class="table-wrap">
                         <table>
@@ -162,7 +97,7 @@
                           </thead>
                           <tbody>
                             @for (r of b.table.rows; track $index) {
-                              <tr>@for (c of b.table.columns; track c.field) { <td [class.num]="isNumericColumn(c.semanticType, c.field)">{{ formatValue(r[c.field], c.semanticType) }}</td> }</tr>
+                              <tr>@for (c of b.table.columns; track c.field) { <td [class.num]="isNumericColumn(c.semanticType, c.field)">{{ formatValue(r[c.field], c.semanticType, c.unit) }}</td> }</tr>
                             }
                           </tbody>
                         </table>
@@ -171,29 +106,15 @@
                         <p class="muted small">Showing {{ b.table.rows.length }} of {{ b.table.totalRows }} rows.</p>
                       }
                     }
-                  </div>
+                  </section>
                 }
 
-                @if (m.content.queries?.length) {
-                  <button type="button" class="sql-toggle" (click)="toggleSql('q' + i)">
-                    <lucide-icon [name]="openSql()['q' + i] ? 'chevron-down' : 'chevron-right'" [size]="13" />
-                    <lucide-icon name="code-2" [size]="13" /> {{ openSql()['q' + i] ? 'Hide' : 'Show' }} SQL ({{ m.content.queries!.length }})
-                  </button>
-                  @if (openSql()['q' + i]) {
-                    @for (q of m.content.queries; track q.resultId) {
-                      <div class="sql">
-                        <div class="sql-head">
-                          <span class="muted">{{ q.purpose || q.resultId }} · {{ q.rowCount }} rows</span>
-                          <button type="button" title="Copy" (click)="copy(q.query)"><lucide-icon name="copy" [size]="13" /></button>
-                        </div>
-                        <pre>{{ q.query }}</pre>
-                      </div>
-                    }
-                  }
+                @if (!m.streaming && !m.content.error) {
+                  <app-answer-proof [message]="m" [source]="modeName(m.content.datasourceId ?? selectedDatasourceId())" (copy)="copy($event)" />
                 }
 
                 @if (m.content.followUps?.length && i === messages().length - 1 && !sending()) {
-                  <div class="chips follow">
+                  <div class="chips">
                     @for (f of m.content.followUps; track f) {
                       <button type="button" class="chip" (click)="send(f)">{{ f }}</button>
                     }
@@ -207,7 +128,7 @@
     </div>
 
     <p-menu #pinMenu [popup]="true" [model]="pinItems" appendTo="body" />
-    <p-dialog [(visible)]="newBoardOpen" [modal]="true" header="New dashboard" [style]="{ width: '380px' }">
+    <p-dialog [(visible)]="newBoardOpen" [modal]="true" header="New dashboard" [style]="{ width: '380px', maxWidth: 'calc(100vw - 24px)' }">
       <form class="new-board" (ngSubmit)="createBoardAndPin()">
         <input pInputText [(ngModel)]="newBoardName" name="name" placeholder="Sales overview" maxlength="120" appAutofocus />
         <div class="new-board-actions">
@@ -219,20 +140,45 @@
 
     <footer class="composer">
       <div class="box">
-        <textarea [(ngModel)]="draft" (keydown)="onKeydown($event)" rows="1"
-          [placeholder]="activeDatasource() ? 'Ask about ' + activeDatasource()!.name + '…' : 'Ask anything…'"></textarea>
-        @if (sending()) {
-          <button type="button" class="send stop" title="Stop" (click)="stop()"><lucide-icon name="square" [size]="14" /></button>
-        } @else {
-          <button type="button" class="send" title="Send" [disabled]="!draft.trim()" (click)="send()">
-            <lucide-icon name="arrow-up" [size]="16" />
-          </button>
-        }
+        <textarea [(ngModel)]="draft" (keydown)="onKeydown($event)" rows="1" aria-label="Your question"
+          [placeholder]="activeDatasource() ? 'Ask about ' + activeDatasource()!.name : 'Ask anything'"></textarea>
+        <div class="box-row">
+          <!-- General Chat unless a datasource is chosen; can change at any point in a conversation. -->
+          <p-select [options]="modeOptions()" optionLabel="name" optionValue="id" [ngModel]="modeValue()" (ngModelChange)="setMode($event)"
+            styleClass="source-select" ariaLabel="Answer from" [disabled]="sending()" appendTo="body" size="small">
+            <ng-template #selectedItem let-o>
+              <span class="source"><lucide-icon [name]="o.type ? 'database' : 'sparkles'" [size]="14" /> {{ o.name }}</span>
+            </ng-template>
+            <ng-template #item let-o>
+              <span class="source"><lucide-icon [name]="o.type ? 'database' : 'sparkles'" [size]="14" /> {{ o.name }}
+                <span class="muted">{{ o.type === 'MYSQL' ? 'MySQL' : o.type ? 'Elasticsearch' : 'No datasource' }}</span></span>
+            </ng-template>
+          </p-select>
+          <span class="spacer"></span>
+          @if (sending()) {
+            <button type="button" class="send stop" title="Stop" (click)="stop()"><lucide-icon name="square" [size]="14" /></button>
+          } @else {
+            <button type="button" class="send" title="Send" [disabled]="!draft.trim()" (click)="send()"><lucide-icon name="arrow-up" [size]="17" /></button>
+          }
+        </div>
       </div>
-      <p class="hint muted">
-        @if (activeDatasource()) { Answers come from queries run on {{ activeDatasource()!.name }}. Check the SQL behind any figure. }
-        @else { General Chat does not see your data. Pick a datasource above to query it. }
-      </p>
+
+      @if (!messages().length && !loadingMessages()) {
+        <ul class="starters">
+          @for (s of starters(); track s) {
+            <li><button type="button" (click)="send(s)">{{ s }}</button></li>
+          }
+        </ul>
+        @if (contents(); as c) {
+          <p class="contents">{{ activeDatasource()!.name }} holds
+            @for (t of c.shown; track t.name) { <span><strong>{{ t.name }}</strong>@if (t.rows) { ({{ t.rows }})}{{ $last && !c.more ? '.' : ', ' }}</span> }
+            @if (c.more) { <span>and {{ c.more }} more.</span> }
+          </p>
+        }
+        @if (datasourcesLoaded() && !datasources().length && !canManage()) {
+          <p class="connect">Ask a workspace admin to connect a datasource, then you can ask about your own data.</p>
+        }
+        <app-setup-progress />
+      }
     </footer>
-  </section>
-</div>
+</section>

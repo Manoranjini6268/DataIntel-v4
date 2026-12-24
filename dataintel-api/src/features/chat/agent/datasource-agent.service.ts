@@ -4,6 +4,7 @@ import { RequestContext } from '@mastra/core/request-context';
 import { EngineClient } from '../../engine/engine.client';
 import { SchemaContext } from '../../engine/engine.types';
 import { Datasource } from '../../../models/entities/datasource.entity';
+import { TracedTurn, TracingService } from '../../tracing/tracing.service';
 import { buildDatasourceTools, TOOL_NAMES } from './datasource-tools';
 import { buildAgentInstructions, turnContextPrompt } from './datasource-agent.prompts';
 import { ChartCompilerService, supportedChartTypes } from './chart-compiler.service';
@@ -29,7 +30,7 @@ export interface HistoryMessage {
 }
 
 export interface TurnInput {
-  tenantId: number;
+  turn: TracedTurn;
   datasource: Datasource;
   schema: SchemaContext;
   history: HistoryMessage[];
@@ -63,9 +64,10 @@ export class DatasourceAgentService implements OnModuleInit {
   constructor(
     private readonly engine: EngineClient,
     private readonly charts: ChartCompilerService,
+    private readonly tracing: TracingService,
   ) {}
 
-  onModuleInit(): void {
+  async onModuleInit(): Promise<void> {
     const chartTypes = supportedChartTypes();
     this.agent = new Agent({
       id: 'dataintel-datasource-agent',
@@ -74,6 +76,7 @@ export class DatasourceAgentService implements OnModuleInit {
       model: this.model.model,
       tools: buildDatasourceTools(this.engine),
     });
+    await this.tracing.watch(this.agent);
     const keyName = providerKeyName(this.model.model);
     this.logger.log(
       `Datasource Agent ready on [${this.model.model}] (${this.model.reasoningEffort} effort)` +
@@ -98,7 +101,7 @@ export class DatasourceAgentService implements OnModuleInit {
 
     const run = async (retryNote?: string): Promise<{ text: string; finishReason?: string; turn: TurnContext }> => {
       const turn: TurnContext = {
-        tenantId: input.tenantId,
+        tenantId: input.turn.tenantId,
         datasource: input.datasource,
         schema: input.schema,
         results: new Map(),
@@ -121,6 +124,11 @@ export class DatasourceAgentService implements OnModuleInit {
           system,
           ...(input.abortSignal ? { abortSignal: input.abortSignal } : {}),
           ...(providerOptions ? { providerOptions } : {}),
+          ...this.tracing.runOptions('Datasource question', input.turn, {
+            datasource: `datasource-${input.datasource.id}`,
+            datasourceType: input.datasource.type,
+            attempt: retryNote ? 2 : 1,
+          }),
           // The step after a query returned data usually only writes the answer from rows
           // it already holds: CDMP measured the full effort there buying no accuracy.
           ...(answerOptions && this.answerEffort !== this.model.reasoningEffort

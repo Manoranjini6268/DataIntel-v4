@@ -48,7 +48,8 @@ def es_hint(message: str) -> str:
                 "keyword field; filter text with MATCH(field, 'words').")
     if re.search(r"Cannot order by non-grouped column", text, re.IGNORECASE):
         return ("ES SQL orders by a grouped column or a bare aggregate (ORDER BY SUM(amount) DESC), not by an "
-                "expression over one: drop ROUND() from the ordered column or order by the aggregate itself.")
+                "expression over one: drop ROUND() from the ordered column or order by the aggregate itself. "
+                "Write a rate as one aggregate: AVG(CASE WHEN status = 'x' THEN 100.0 ELSE 0 END).")
     if re.search(r"line \d+:\d+", text):
         return ("ES SQL could not parse it. ES SQL has no JOINs or subqueries in FROM, quotes identifiers with "
                 "double quotes and strings with single quotes, and buckets dates with DATE_TRUNC or HISTOGRAM.")

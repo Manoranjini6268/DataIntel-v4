@@ -64,6 +64,9 @@ class Settings:
             "password": os.environ.get("DB_PASSWORD", ""),
         }
 
+    def allow_private_hosts(self) -> bool:
+        return _env("ENGINE_ALLOW_PRIVATE_HOSTS").lower() in ("1", "true", "yes")
+
     def query_max_rows(self) -> int:
         return max(1, _int("ENGINE_QUERY_MAX_ROWS", 1000))
 

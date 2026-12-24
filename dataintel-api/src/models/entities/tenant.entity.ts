@@ -2,8 +2,8 @@ import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeor
 
 /**
  * A tenant. Datasources and conversations belong to one; the engine resolves a
- * datasource only within the tenant it is given. One default tenant (id 1) is seeded;
- * users, roles and login come later.
+ * datasource only within the tenant it is given. In the UI a tenant is a workspace. One
+ * (id 1) is seeded, and the first account to register takes it over.
  */
 @Entity('tenant')
 export class Tenant {
@@ -12,6 +12,10 @@ export class Tenant {
 
   @Column({ type: 'varchar', length: 120 })
   name: string;
+
+  /** The made-up shop someone is trying out, private to them. See features/sample. */
+  @Column({ name: 'is_sample', type: 'boolean', default: false })
+  isSample: boolean;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;

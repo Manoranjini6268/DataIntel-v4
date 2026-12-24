@@ -68,3 +68,19 @@ def test_es_wrong_case_is_named(es_manifest):
 def test_es_backticks_are_transpiled(es_manifest):
     guarded = guard("SELECT category FROM `products-2026`", es_manifest, 1000)
     assert '"products-2026"' in guarded.sql
+
+
+def test_es_values_accept_a_keyword_sub_field(es_manifest, mysql_manifest):
+    from src.modules.query.query_service import values_sql
+
+    assert 'GROUP BY "name"' in values_sql(es_manifest, "products-2026", "name.keyword", None)
+    for manifest, model, column in ((es_manifest, "products-2026", "nope.keyword"), (mysql_manifest, "orders", "status.keyword")):
+        with pytest.raises(QueryRejected):
+            values_sql(manifest, model, column, None)
+
+
+def test_es_full_text_match(es_manifest):
+    sql = """SELECT COUNT(*) AS n FROM "products-2026" WHERE MATCH(name, 'red shoes') AND category = 'x'"""
+    assert "MATCH(name, 'red shoes')" in guard(sql, es_manifest, 100).sql
+    with pytest.raises(QueryRejected):
+        guard("""SELECT COUNT(*) AS n FROM "products-2026" WHERE MATCH(nope, 'red')""", es_manifest, 100)

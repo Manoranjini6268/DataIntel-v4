@@ -16,6 +16,7 @@ import pymysql.cursors
 from pymysql.constants import FIELD_TYPE
 
 from src.common.exception.errors import ConnectionFailed, QueryFailed
+from src.modules.sources.host_policy import address_for
 from src.modules.sources.entities import QueryResult, ResultColumn, SourceConfig
 
 #: Text columns on tables larger than this are not sampled for their values.
@@ -42,9 +43,11 @@ def quote_ident(name: str) -> str:
 
 
 def _connect(config: SourceConfig, read_timeout: int | None = None) -> pymysql.connections.Connection:
+    # The address that was checked is the one connected to, so DNS cannot change in between.
+    address = address_for(config.host, int(config.port or 3306))
     try:
         return pymysql.connect(
-            host=config.host,
+            host=address,
             port=int(config.port or 3306),
             user=config.username or None,
             password=config.password or "",

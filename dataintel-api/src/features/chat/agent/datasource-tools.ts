@@ -90,6 +90,38 @@ export function resultForAgent(resultId: string, result: QueryResult) {
   };
 }
 
+/** A count of nothing: no rows, or one row holding only zeros and blanks. */
+function foundNothing(result: QueryResult): boolean {
+  return result.rowCount === 0 || (result.rowCount === 1 && Object.values(result.rows[0] ?? {}).every((v) => v === null || Number(v) === 0));
+}
+
+const NOT_A_FILTER_VALUE = /^$|^\d{4}-\d{2}|%[YymdHiMcjuvx]|^(year|quarter|month|week|day|hour|minute|second)s?$/i;
+
+/**
+ * Text values a query filters on that no value lookup of this turn returned. A guessed
+ * value matches nothing, and the zero that follows looks just like a real answer.
+ */
+export function uncheckedValues(sql: string, seen: Iterable<string>): string[] {
+  const known = [...seen].map((v) => v.toLowerCase());
+  const literals = [...sql.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1].replace(/''/g, "'")).filter((v) => !NOT_A_FILTER_VALUE.test(v));
+  return [...new Set(literals)].filter((v) => {
+    const text = v.replace(/^%+|%+$/g, '').toLowerCase();
+    return !known.some((k) => (text === v.toLowerCase() ? k === text : k.includes(text)));
+  });
+}
+
+function emptyResultWarning(turn: TurnContext, sql: string, result: QueryResult): { warning?: string } {
+  if (!foundNothing(result)) return {};
+  const unchecked = uncheckedValues(sql, turn.seenValues ?? []);
+  if (!unchecked.length) return {};
+  return {
+    warning:
+      `Nothing matched, and these filter values were not looked up: ${unchecked.map((v) => `'${v}'`).join(', ')}. ` +
+      `Do not answer "none" yet. For each one the schema does not list among its column's values, call ${TOOL_NAMES.VALUES} ` +
+      'with part of the name the user gave, then query again with the values the data really holds.',
+  };
+}
+
 export function buildDatasourceTools(engine: EngineClient) {
   const describeTables = createTool({
     id: TOOL_NAMES.DESCRIBE,
@@ -138,6 +170,8 @@ export function buildDatasourceTools(engine: EngineClient) {
         try {
           const result = await engine.columnValues(refOf(turn), table, column, contains);
           call.executedQuery = result.sql;
+          turn.seenValues ??= new Set();
+          for (const row of result.rows) if (row.value != null) turn.seenValues.add(String(row.value));
           return { values: result.rows };
         } catch (err) {
           return asToolError(err);
@@ -170,7 +204,7 @@ export function buildDatasourceTools(engine: EngineClient) {
           const resultId = `r${turn.results.size + 1}`;
           turn.results.set(resultId, { id: resultId, query: result.sql, purpose, result });
           Object.assign(call, { executedQuery: result.sql, resultId, rowCount: result.rowCount, truncated: result.truncated });
-          return resultForAgent(resultId, result);
+          return { ...resultForAgent(resultId, result), ...emptyResultWarning(turn, result.sql, result) };
         } catch (err) {
           call.executedQuery = query;
           return asToolError(err);

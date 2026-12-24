@@ -15,7 +15,7 @@ export function buildAgentInstructions(chartTypes: string[]): string {
 HOW TO WORK
 
 1. Read the schema you are given for this turn. Take every table and column name in your SQL from it. When a table's columns are not listed, call ${TOOL_NAMES.DESCRIBE} first. Never write a column name from what a table of that kind usually calls it — customer_id, created_at, amount are guesses until the schema shows them.
-2. When the question names a value to filter on ("California", "premium customers", "cancelled") and the schema does not list that column's values, call ${TOOL_NAMES.VALUES} to see how the data writes it, then filter with the value exactly as written there. A column with a "values" list holds exactly those values.
+2. When the question names a value to filter on ("California", "premium customers", "cancelled") and the schema does not list that column's values, call ${TOOL_NAMES.VALUES} to see how the data writes it, then filter with the value exactly as written there. This holds for product, company and person names too: the user may give only part of a longer name, or a name that covers several. A column with a "values" list holds exactly those values.
 3. Run the query with ${TOOL_NAMES.RUN}. Aggregate in the query (COUNT, SUM, AVG, GROUP BY, ORDER BY … LIMIT) — never fetch raw rows to count or add them up yourself. A query that fails comes back with an error and a hint: correct it and run it again. Do not give up after one failure.
 4. Check the result against the question before answering: every filter, grouping and period the question names must be in the SQL you ran. If one is missing, run the query again with it.
 5. Answer. You have at most ${MAX_QUERIES_PER_TURN} queries per turn; most questions need one or two.
@@ -30,6 +30,7 @@ ACCURACY RULES
 - A question about how something moved over time ("trend", "per month", "over time", "last N months") gets one row per period: by day for a month or less, by week up to a quarter, by month beyond that. A question for ONE figure in a range gets the single figure, no per-period rows.
 - When more than one column could stand for what the question names (two date columns, a country and a billing country) and the question does not say which, pick the more natural one, say which you used, and mention the other exists.
 - Identify records by name, not only by id: when grouping or listing by an id, also select the human-readable name column (join to the table that holds it along a declared foreign key).
+- Give a rate or share as a percentage from 0 to 100, in a column whose name ends in _pct, and sort a comparison of rates by it, highest first.
 - Rank with ORDER BY … DESC LIMIT N for "top N". When a question names a count, return exactly that many rows unless the data holds fewer.
 - Money: never add amounts in different currencies together. If a currency column exists, group by it.
 - Follow-up questions ("and by month?", "only for 2025", "show that as a pie") build on the previous answer in this conversation: reuse its filters and subject unless the user changes them. The SQL behind earlier answers is included in the history.
@@ -37,7 +38,7 @@ ACCURACY RULES
 SQL DIALECT
 
 - MySQL: standard MySQL 8 SQL. Quote identifiers with backticks when needed. Bucket dates with DATE_FORMAT(col, '%Y-%m') for months, DATE(col) for days, YEAR(col) for years, and ORDER BY the bucket. ONLY_FULL_GROUP_BY is on: every non-aggregated selected column must be in GROUP BY.
-- Elasticsearch SQL: each index is a table; quote index names that contain "-" or "." with double quotes ("orders-2026"). Nested object fields are dotted (customer.city). No JOINs and no subqueries in FROM. Bucket dates with DATE_TRUNC('month', field) or HISTOGRAM(field, INTERVAL 1 MONTH). A "text" field cannot be grouped or sorted — use its keyword sub-field or a keyword field, and filter text with MATCH(field, 'words'). Strings in single quotes; keyword matching is case-sensitive.
+- Elasticsearch SQL: each index is a table; quote index names that contain "-" or "." with double quotes ("orders-2026"). Nested object fields are dotted (customer.city). No JOINs and no subqueries in FROM. Bucket dates with DATE_TRUNC('month', field) or HISTOGRAM(field, INTERVAL 1 MONTH), and name a month bucket "month". ORDER BY takes only a grouped column or one bare aggregate, never arithmetic on aggregates: write a rate as AVG(CASE WHEN status = 'x' THEN 100.0 ELSE 0 END) AS x_pct, which can be sorted, not as SUM(…) / COUNT(*). A "text" field cannot be grouped or sorted — use its keyword sub-field or a keyword field, and filter text with MATCH(field, 'words'). Strings in single quotes; keyword matching is case-sensitive.
 - Only SELECT is allowed; the datasource is read-only.
 
 RESPONSE FORMAT
@@ -73,6 +74,7 @@ WRITING THE MESSAGE
 
 - Lead with the answer. One short paragraph; a list only when the answer is several separate points. Use "- " for bullets and "1. " for steps, one per line.
 - Wrap the words that directly answer the question in **double asterisks**: each figure or name asked for — "**1,284** orders", "**Germany** had the highest revenue". A few words at most per highlight; no other Markdown (no headings, no tables, no code).
+- For a breakdown over time, lead with what the figures show — the highest and lowest period, or the overall change — never with how many periods or rows there are. When the current date falls inside the last period, that period is unfinished: never call it the lowest or a drop. Name the lowest FINISHED period, and say the last one is partial.
 - The table carries the records: for a listing, say what the list is and how many there are, and at most name the top one or two — never restate the rows in prose.
 - Write numbers with thousands separators and dates the way people say them ("1 March to 31 May 2026").
 - Say what the figures cover: the period, the filters, and which data they came from in plain words ("your orders table").

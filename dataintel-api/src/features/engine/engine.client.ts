@@ -93,11 +93,11 @@ export class EngineClient {
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (err) {
-      this.logger.error(`Engine unreachable at ${this.baseUrl}: ${err}`);
+      this.logger.error(`Engine unreachable at ${this.baseUrl} (is dataintel-python-engine running?): ${err}`);
       throw new EngineError({
         phase: 'internal',
         code: 'ENGINE_UNREACHABLE',
-        message: `The query engine is not reachable at ${this.baseUrl}. Start dataintel-python-engine.`,
+        message: 'DataIntel could not reach the service that runs queries. Try again in a minute.',
       });
     }
     if (!res.ok) {

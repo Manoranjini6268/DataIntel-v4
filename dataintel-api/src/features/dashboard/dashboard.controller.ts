@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Put } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { TenantId } from '../../common/tenant/tenant';
+import { AuthContext, CurrentAuth, TenantId } from '../../common/auth/auth-context';
 import { DashboardService } from './dashboard.service';
 import { DashboardNameDto, PinChartDto, RenameChartDto, ReorderChartsDto, SaveLayoutDto } from './dtos/dashboard.dto';
 
@@ -21,14 +21,14 @@ export class DashboardController {
 
   @Post('default/charts')
   @ApiOperation({ summary: 'Pin a chart to the first dashboard, creating "My dashboard" when there is none' })
-  pinToDefault(@TenantId() tenantId: number, @Body() body: PinChartDto) {
-    return this.dashboards.pin(tenantId, 'default', body.messageId, body.chartIndex, body.title);
+  pinToDefault(@CurrentAuth() auth: AuthContext, @Body() body: PinChartDto) {
+    return this.dashboards.pin(auth, 'default', body.messageId, body.chartIndex, body.title);
   }
 
   @Get('pins/conversation/:conversationId')
   @ApiOperation({ summary: "Which of a conversation's charts are pinned, and to which dashboard" })
-  pins(@TenantId() tenantId: number, @Param('conversationId', ParseIntPipe) conversationId: number) {
-    return this.dashboards.pinsForConversation(tenantId, conversationId);
+  pins(@CurrentAuth() auth: AuthContext, @Param('conversationId', ParseIntPipe) conversationId: number) {
+    return this.dashboards.pinsForConversation(auth, conversationId);
   }
 
   @Get(':id')
@@ -48,8 +48,8 @@ export class DashboardController {
 
   @Post(':id/charts')
   @ApiOperation({ summary: 'Pin a chart from a chat answer; pinning the same chart twice returns the existing pin' })
-  pin(@TenantId() tenantId: number, @Param('id', ParseIntPipe) id: number, @Body() body: PinChartDto) {
-    return this.dashboards.pin(tenantId, id, body.messageId, body.chartIndex, body.title);
+  pin(@CurrentAuth() auth: AuthContext, @Param('id', ParseIntPipe) id: number, @Body() body: PinChartDto) {
+    return this.dashboards.pin(auth, id, body.messageId, body.chartIndex, body.title);
   }
 
   @Post(':id/refresh')
