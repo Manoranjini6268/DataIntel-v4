@@ -1,36 +1,37 @@
 /* Colours by role. Dark values are chosen for the dark surface, not inverted. */
 :root {
   color-scheme: light;
-  --di-bg: #edf0f9;
+  --di-bg: #edf2f0;
   --di-surface: #ffffff;
   --di-raised: #ffffff;
-  --di-hover: rgb(38 58 120 / .06);
-  --di-selected: rgb(38 58 120 / .11);
-  --di-border: #dfe4ef;
-  --di-border-strong: #c3cbdc;
-  --di-text: #0e1726;
-  --di-muted: #526075;
-  --di-faint: #5f6c81;
+  --di-hover: rgb(16 60 56 / .06);
+  --di-selected: rgb(16 60 56 / .11);
+  --di-border: #dce4e1;
+  --di-border-strong: #bfcbc7;
+  --di-text: #101817;
+  --di-muted: #4f5e5b;
+  --di-faint: #5b6a67;
 
-  --di-accent: #2456e6;
-  --di-accent-hover: #1c47c4;
-  --di-accent-text: #2456e6;
-  --di-accent-soft: #e9efff;
-  --di-accent-ring: rgb(36 86 230 / .2);
+  --di-accent: #00686b;
+  --di-accent-hover: #00545a;
+  --di-on-accent: #ffffff;
+  --di-accent-text: #00686b;
+  --di-accent-soft: #dff1ef;
+  --di-accent-ring: rgb(0 104 107 / .2);
 
-  --di-danger-text: #c2323d;
-  --di-danger-soft: #fdeeef;
-  --di-success-text: #0b7a53;
-  --di-success-soft: #e4f5ee;
-  --di-warning-text: #8f5400;
-  --di-warning-soft: #fdf3e0;
+  --di-danger-text: #b8283a;
+  --di-danger-soft: #fcecee;
+  --di-success-text: #2f7420;
+  --di-success-soft: #e9f4e4;
+  --di-warning-text: #8a5300;
+  --di-warning-soft: #fdf2dc;
 
   /* Floating layers only; the page itself is separated by hairlines. */
-  --di-shadow: 0 0 0 1px rgb(14 23 38 / .06), 0 12px 32px -8px rgb(14 23 38 / .2);
-  --di-scrim: rgb(14 23 38 / .4);
+  --di-shadow: 0 0 0 1px rgb(16 24 23 / .06), 0 12px 32px -8px rgb(16 24 23 / .2);
+  --di-scrim: rgb(16 24 23 / .4);
 
   /* Series colours, in a fixed order checked for colour-blind separation. Chart code reads them. */
-  --di-series: #2456e6, #f47230, #00b894, #f2a600, #ee7fac, #008a17, #6a4ce2, #ec4647;
+  --di-series: #0d9484, #ea9602, #5d45b6, #d9553f, #0f74c5, #b73c7c, #21771a, #792985;
 
   --di-font: 'Geist Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --di-mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Code', Consolas, monospace;
@@ -39,34 +40,35 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --di-bg: #080c18;
-  --di-surface: #101728;
-  --di-raised: #182138;
-  --di-hover: rgb(150 172 255 / .08);
-  --di-selected: rgb(150 172 255 / .15);
-  --di-border: #223047;
-  --di-border-strong: #3a4a63;
-  --di-text: #e8ecf3;
-  --di-muted: #9aa7ba;
-  --di-faint: #8794a8;
+  --di-bg: #0d1111;
+  --di-surface: #151a1a;
+  --di-raised: #1e2525;
+  --di-hover: rgb(190 230 224 / .07);
+  --di-selected: rgb(190 230 224 / .13);
+  --di-border: #283131;
+  --di-border-strong: #425050;
+  --di-text: #e9eeec;
+  --di-muted: #a0aeab;
+  --di-faint: #8b9a97;
 
-  --di-accent: #3b6bf5;
-  --di-accent-hover: #4f7bf7;
-  --di-accent-text: #7da2ff;
-  --di-accent-soft: #1a2a52;
-  --di-accent-ring: rgb(125 162 255 / .28);
+  --di-accent: #4cc5bb;
+  --di-accent-hover: #6bd6cc;
+  --di-on-accent: #04211f;
+  --di-accent-text: #63d0c6;
+  --di-accent-soft: #143835;
+  --di-accent-ring: rgb(76 197 187 / .28);
 
-  --di-danger-text: #ff7a82;
-  --di-danger-soft: #331b24;
-  --di-success-text: #3ccb92;
-  --di-success-soft: #12302a;
-  --di-warning-text: #f0b24a;
-  --di-warning-soft: #302616;
+  --di-danger-text: #ff7f86;
+  --di-danger-soft: #371d20;
+  --di-success-text: #86cc72;
+  --di-success-soft: #1d311a;
+  --di-warning-text: #f2b34b;
+  --di-warning-soft: #322714;
 
   --di-shadow: 0 0 0 1px rgb(255 255 255 / .07), 0 16px 40px -8px rgb(0 0 0 / .6);
-  --di-scrim: rgb(3 6 12 / .66);
+  --di-scrim: rgb(4 7 7 / .66);
 
-  --di-series: #4d7df7, #e76624, #00a888, #d28e05, #e24d8b, #0aac23, #9887ef, #eb6263;
+  --di-series: #12b3a0, #cc8305, #7e6ade, #e05c45, #2784d5, #c14685, #36892f, #9e4eab;
 }
 
 * { box-sizing: border-box; }
@@ -89,7 +91,7 @@ code, pre { font-family: var(--di-mono); }
 .error-text { color: var(--di-danger-text); }
 :focus-visible { outline: 2px solid var(--di-accent-text); outline-offset: 2px; }
 
-::selection { background: var(--di-accent); color: #fff; }
+::selection { background: var(--di-accent); color: var(--di-on-accent); }
 * { scrollbar-width: thin; scrollbar-color: var(--di-border-strong) transparent; }
 lucide-icon { display: inline-flex; flex: none; }
 

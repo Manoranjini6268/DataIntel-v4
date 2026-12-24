@@ -7,7 +7,7 @@ export interface MailContent {
   text: string;
 }
 
-const COLOR = { ink: '#0e1726', body: '#46546a', faint: '#7b8798', line: '#e4e9f0', page: '#f3f5f9', panel: '#f6f8fb', accent: '#2456e6' };
+const COLOR = { ink: '#101817', body: '#4a5956', faint: '#63726f', line: '#dce4e1', page: '#edf2f0', panel: '#f4f8f7', accent: '#00686b' };
 const FONT = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 export function escapeHtml(value: string): string {

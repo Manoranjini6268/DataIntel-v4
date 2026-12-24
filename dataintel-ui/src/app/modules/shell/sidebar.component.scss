@@ -6,7 +6,7 @@
 .workspace:hover, .account:hover { background: var(--di-hover); }
 .workspace lucide-icon { color: var(--di-muted); }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; font-size: 13px; color: #fff; background: var(--di-accent); }
+.tile { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; font-size: 13px; color: var(--di-on-accent); background: var(--di-accent); }
 .avatar { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 10px; font-weight: 600; color: var(--di-text); background: var(--di-selected); }
 
 nav { display: flex; flex-direction: column; gap: 1px; }

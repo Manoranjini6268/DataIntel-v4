@@ -92,7 +92,7 @@ textarea::placeholder { color: var(--di-faint); }
 :host ::ng-deep .source-select.p-select:not(.p-disabled):hover { background: var(--di-hover); }
 :host ::ng-deep .source-select .p-select-dropdown { width: 1.8rem; }
 .source { display: inline-flex; align-items: center; gap: 7px; }
-.send { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; color: #fff; background: var(--di-accent); cursor: pointer; }
+.send { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; color: var(--di-on-accent); background: var(--di-accent); cursor: pointer; }
 .send:hover:not(:disabled) { background: var(--di-accent-hover); }
 .send:disabled { color: var(--di-faint); background: var(--di-hover); cursor: default; }
 .send.stop { color: var(--di-surface); background: var(--di-text); }

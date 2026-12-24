@@ -34,7 +34,7 @@ input:focus { border-color: var(--di-accent); box-shadow: 0 0 0 3px var(--di-acc
 .message.ok { color: var(--di-success-text); }
 
 .primary, .secondary { width: 100%; height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 8px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: background .15s, transform .1s; }
-.primary { margin-top: 24px; border: 0; color: #fff; background: var(--di-accent); }
+.primary { margin-top: 24px; border: 0; color: var(--di-on-accent); background: var(--di-accent); }
 .primary:hover:not(:disabled) { background: var(--di-accent-hover); }
 .secondary { border: 1px solid var(--di-border-strong); color: var(--di-text); background: var(--di-surface); }
 .secondary:hover:not(:disabled) { background: var(--di-bg); }
@@ -50,24 +50,24 @@ a:not(.brand), .link { color: var(--di-accent-text); font-weight: 550; text-deco
 a:not(.brand):hover, .link:hover { text-decoration: underline; }
 .link { padding: 0; border: 0; background: none; font: inherit; font-weight: 550; cursor: pointer; }
 
-.show-side { display: flex; flex-direction: column; justify-content: center; gap: 44px; padding: 56px; margin: 12px; border-radius: 14px; color: #fff; background: #0d1a30; overflow: hidden; }
+.show-side { display: flex; flex-direction: column; justify-content: center; gap: 44px; padding: 56px; margin: 12px; border-radius: 14px; color: #fff; background: #07383a; overflow: hidden; }
 .show-side h2 { max-width: 480px; font-size: clamp(28px, 2.9vw, 42px); line-height: 1.12; letter-spacing: -.035em; font-weight: 600; }
 .demo { max-width: 480px; }
 .question { width: fit-content; margin: 0 0 14px auto; padding: 11px 16px; border-radius: 14px; background: rgb(255 255 255 / .12); font-size: 15px; }
 .answer { padding: 20px; border: 1px solid rgb(255 255 255 / .1); border-radius: 14px; background: rgb(255 255 255 / .05); }
-.answer p { margin: 0; font-size: 15px; line-height: 1.5; color: #c3cfe0; }
+.answer p { margin: 0; font-size: 15px; line-height: 1.5; color: #c9dcd9; }
 .answer strong { color: #fff; font-weight: 600; }
-.bars { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 9px 14px; margin: 18px 0; font-size: 13px; color: #a9b8cd; }
+.bars { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 9px 14px; margin: 18px 0; font-size: 13px; color: #afc8c4; }
 .track { height: 10px; }
-.bar { height: 100%; border-radius: 3px; background: #6f9bff; transform-origin: left; animation: grow .7s cubic-bezier(.2, .8, .2, 1) both; }
+.bar { height: 100%; border-radius: 3px; background: #f2ab35; transform-origin: left; animation: grow .7s cubic-bezier(.2, .8, .2, 1) both; }
 .value { text-align: right; font-variant-numeric: tabular-nums; }
-.answer pre { margin: 0 0 14px; padding: 13px 15px; border-radius: 10px; background: rgb(0 0 0 / .25); font: 12.5px/1.6 var(--di-mono); color: #b9c8de; white-space: pre-wrap; }
+.answer pre { margin: 0 0 14px; padding: 13px 15px; border-radius: 10px; background: rgb(0 0 0 / .25); font: 12.5px/1.6 var(--di-mono); color: #c0d5d1; white-space: pre-wrap; }
 .answer .proof { display: flex; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid rgb(255 255 255 / .12); font-size: 13px; }
 .proof span { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; line-height: 16px; border-right: 1px solid rgb(255 255 255 / .16); }
 .proof span:first-child { padding-left: 0; color: #fff; }
 .proof span:last-child { border: 0; }
-.proof lucide-icon { color: #6fe0b0; }
-.caption { margin: 10px 0 0; font-size: 12px; color: #8a9bb3; }
+.proof lucide-icon { color: #a4dc8f; }
+.caption { margin: 10px 0 0; font-size: 12px; color: #94b2ad; }
 
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -82,4 +82,4 @@ a:not(.brand):hover, .link:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
 
 /* On a dark page the panel needs an edge and a lighter ground to stay a panel. */
-:host-context([data-theme='dark']) .show-side { background: #17244a; }
+:host-context([data-theme='dark']) .show-side { background: #0c3536; }
