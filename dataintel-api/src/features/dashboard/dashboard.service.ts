@@ -10,11 +10,14 @@ import type { ChatOwner } from '../chat/chat.service';
 import type { ChartSpec } from '../chat/agent/chat-agent-context';
 import type { ResultColumn } from '../engine/engine.types';
 import { GRID_COLUMNS } from './dtos/dashboard.dto';
+import { slotForNew } from './free-slot';
 import { EngineClient } from '../engine/engine.client';
 import { EngineError } from '../engine/engine.types';
 
 /** Charts refreshed at once when a whole dashboard refreshes, so one board cannot swamp a datasource. */
 const REFRESH_CONCURRENCY = 4;
+/** Half the board, so two charts sit side by side. */
+const NEW_CHART_WIDTH = 6;
 const DEFAULT_DASHBOARD_NAME = 'My dashboard';
 
 export interface ChartView {
@@ -121,12 +124,7 @@ export class DashboardService {
     if (existing) return view(existing);
 
     const last = await this.charts.findOne({ where: { dashboardId: dashboard.id }, order: { position: 'DESC' } });
-    // A new chart goes on a fresh row below everything else on the board.
-    const bottom = await this.charts
-      .createQueryBuilder('c')
-      .select('COALESCE(MAX(c.grid_y + c.height), 0)', 'bottom')
-      .where('c.dashboard_id = :id', { id: dashboard.id })
-      .getRawOne<{ bottom: string | number }>();
+    const placed = await this.charts.find({ where: { dashboardId: dashboard.id }, select: { id: true, x: true, y: true, width: true, height: true } });
     const saved = await this.charts.save(
       this.charts.create({
         dashboardId: dashboard.id,
@@ -137,8 +135,8 @@ export class DashboardService {
         spec: chart.spec ?? null,
         config: chart.config,
         position: (last?.position ?? -1) + 1,
-        x: 0,
-        y: Number(bottom?.bottom ?? 0),
+        ...slotForNew(placed, NEW_CHART_WIDTH),
+        width: NEW_CHART_WIDTH,
         sourceMessageId: messageId,
         sourceChartIndex: chartIndex,
         lastRefreshedAt: message.createdAt,
